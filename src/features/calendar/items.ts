@@ -1,0 +1,107 @@
+/**
+ * Everything with a date, in one list: bills, rent, chores, planned
+ * rotation turns (not created yet) and house events (expanded repeats).
+ */
+import { useMemo } from 'react'
+import { format } from 'date-fns'
+import { CalendarHeart, DoorOpen, Hammer, KeyRound, PartyPopper, Search, StickyNote, type LucideIcon } from 'lucide-react'
+import { useHousehold } from '@/hooks/useHousehold'
+import { addDaysISO, parseDate, toISODate } from '@/lib/dates'
+import { projectTurns } from '@/lib/chores/rotation'
+import { expandOccurrences, type Occurrence } from '@/lib/recurrence'
+import type { EventCategory, HouseEvent } from '@/lib/types'
+import { useBills, useRentPeriods } from '@/features/finance/api'
+import { useChores, useEvents, useRotations } from '@/features/chores/api'
+import { monthLabel } from '@/features/rent/RentPage'
+
+export const EVENT_CATEGORIES: Record<EventCategory, { label: string; icon: LucideIcon; color: string }> = {
+  gathering: { label: 'House get-together', icon: PartyPopper, color: '#f472b6' },
+  visitor: { label: 'Visitor / guests', icon: DoorOpen, color: '#a78bfa' },
+  landlord: { label: 'Landlord', icon: KeyRound, color: '#f59e0b' },
+  maintenance: { label: 'Repair / technician', icon: Hammer, color: '#fb923c' },
+  inspection: { label: 'Inspection', icon: Search, color: '#38bdf8' },
+  reminder: { label: 'Reminder', icon: StickyNote, color: '#2dd4bf' },
+  other: { label: 'Other', icon: CalendarHeart, color: '#94a3b8' },
+}
+export const EVENT_CATEGORY_OPTIONS = Object.entries(EVENT_CATEGORIES).map(([value, c]) => ({ value, label: c.label }))
+
+export type CalKind = 'event' | 'chore' | 'turn' | 'bill' | 'rent'
+
+export const KIND_META: Record<CalKind, { label: string; color: string }> = {
+  event: { label: 'Events', color: '#f472b6' },
+  chore: { label: 'Chores', color: '#2dd4bf' },
+  turn: { label: 'Planned turns', color: '#5eead4' },
+  bill: { label: 'Bills', color: '#f59e0b' },
+  rent: { label: 'Rent', color: '#60a5fa' },
+}
+
+export interface CalItem {
+  key: string
+  date: string
+  kind: CalKind
+  title: string
+  subtitle?: string
+  time?: string
+  sortTime: string
+  to?: string
+  color: string
+  done?: boolean
+  memberId?: string | null
+  event?: Occurrence<HouseEvent>
+}
+
+export const eventTime = (e: HouseEvent, start: Date, end: Date) =>
+  e.all_day ? 'All day' : toISODate(start) === toISODate(end) ? `${format(start, 'h:mm a')} – ${format(end, 'h:mm a')}` : `${format(start, 'h:mm a')}`
+
+export function useCalendarItems(rangeStart: string, rangeEnd: string) {
+  const bills = useBills()
+  const rent = useRentPeriods()
+  const chores = useChores()
+  const rotations = useRotations()
+  const events = useEvents()
+  const { memberName } = useHousehold()
+
+  const items = useMemo(() => {
+    const out: CalItem[] = []
+    const inRange = (d: string | null | undefined): d is string => Boolean(d) && d! >= rangeStart && d! <= rangeEnd
+
+    for (const b of bills.data ?? []) {
+      if (b.status === 'void' || !inRange(b.due_date)) continue
+      out.push({ key: `bill:${b.id}`, date: b.due_date, kind: 'bill', title: b.title, subtitle: b.status === 'paid' ? `Paid by ${memberName(b.paid_by_member_id)}` : 'Bill due', sortTime: '00:01', to: `/bills/${b.id}`, color: b.category_color, done: b.status === 'paid' })
+    }
+    for (const p of rent.data ?? []) {
+      if (p.status === 'void' || !inRange(p.due_date)) continue
+      out.push({ key: `rent:${p.id}`, date: p.due_date, kind: 'rent', title: `Rent · ${monthLabel(p.period_month)}`, subtitle: `${memberName(p.collector_member_id)} pays the landlord`, sortTime: '00:00', to: `/rent/${p.id}`, color: KIND_META.rent.color, done: p.status === 'settled' })
+    }
+    for (const c of chores.data ?? []) {
+      if (c.status === 'cancelled' || !inRange(c.due_date)) continue
+      out.push({ key: `chore:${c.id}`, date: c.due_date, kind: 'chore', title: c.title, subtitle: c.assigned_member_id ? memberName(c.assigned_member_id) : 'Anyone', sortTime: '00:02', to: `/chores/${c.id}`, color: KIND_META.chore.color, done: c.status === 'done' || c.status === 'skipped', memberId: c.assigned_member_id })
+    }
+    for (const r of rotations.data ?? []) {
+      for (const t of projectTurns(r, rangeEnd)) {
+        if (t.due < rangeStart) continue
+        out.push({ key: `turn:${r.id}:${t.seq}`, date: t.due, kind: 'turn', title: r.title, subtitle: `${memberName(t.memberId)}’s turn (planned)`, sortTime: '00:03', to: '/chores?tab=rotations', color: KIND_META.turn.color, memberId: t.memberId })
+      }
+    }
+    const from = parseDate(rangeStart)!
+    const to = new Date(`${rangeEnd}T23:59:59`)
+    for (const occ of expandOccurrences(events.data ?? [], from, to, 5000)) {
+      const e = occ.source
+      const first = toISODate(occ.start)
+      const last = toISODate(occ.end)
+      const meta = EVENT_CATEGORIES[e.category] ?? EVENT_CATEGORIES.other
+      for (let d = first, i = 0; d <= last && i < 31; d = addDaysISO(d, 1), i++) {
+        if (!inRange(d)) continue
+        out.push({ key: `event:${occ.key}:${d}`, date: d, kind: 'event', title: e.title, subtitle: d === first ? (e.location ?? meta.label) : 'Continues', time: d === first ? eventTime(e, occ.start, occ.end) : 'All day', sortTime: e.all_day || d !== first ? '00:04' : format(occ.start, 'HH:mm'), to: `/calendar/events/${e.id}`, color: meta.color, event: occ })
+      }
+    }
+    return out.sort((a, b) => a.date.localeCompare(b.date) || a.sortTime.localeCompare(b.sortTime) || a.title.localeCompare(b.title))
+  }, [bills.data, rent.data, chores.data, rotations.data, events.data, rangeStart, rangeEnd, memberName])
+
+  return {
+    items,
+    isLoading: bills.isLoading || rent.isLoading || chores.isLoading || rotations.isLoading || events.isLoading,
+    error: bills.error ?? rent.error ?? chores.error ?? rotations.error ?? events.error,
+    refetch: () => Promise.all([bills.refetch(), rent.refetch(), chores.refetch(), rotations.refetch(), events.refetch()]),
+  }
+}

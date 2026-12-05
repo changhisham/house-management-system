@@ -116,10 +116,12 @@ erDiagram
   household_members ||--o{ money_transfers : "from / to"
 
   households ||--o{ chores : has
-  chores ||--o{ chore_assignments : "per occurrence"
-  chore_assignments ||--o| chore_completions : "done"
-  households ||--o{ chore_rotation_rules : has
-  chore_rotation_rules ||--o{ chores : generates
+  households ||--o{ chore_rotations : has
+  chore_rotations ||--o{ chores : "generates turns"
+  household_members ||--o{ chores : "assigned / turn of"
+  households ||--o{ house_events : has
+  chores ||--o{ comments : "discussed in"
+  house_events ||--o{ comments : "discussed in"
 
   households ||--o{ house_events : has
   house_events ||--o{ event_reminders : has
@@ -170,9 +172,11 @@ Every table has a `uuid` PK (`gen_random_uuid()`), `household_id` FK (except `pr
 
 ### Later phases (schema sketched now, built in the phase)
 
-`chores` (title, category, priority, due, recurrence, status, assigned_member_id, rotation_rule_id) · `chore_rotation_rules` (frequency weekly/monthly, member order[], cursor, anchor_date) · `chore_assignments` (occurrence_date, member_id, source `rotation/manual`, reassigned_from) · `chore_completions` (completed_by, completed_at, photo_path, note) · `house_events` · `event_reminders` · `announcements` (pinned, read receipts via `announcement_reads`) · `remarks` (type, status, resolution, converted_to_type/id) · `comments` (target_type, target_id, parent_id) · `maintenance_issues` · `maintenance_updates` · `inventory` · `documents` · `notifications`.
+`chores` (title, category, priority, due_date, status, assigned_member_id, rotation_id + occurrence_seq, rotation_member_id, completed_by/at, status_note, remind_days_before; photos via `documents`) · `chore_rotations` (frequency daily/weekly/monthly × interval, member_order[], next_index cursor, generated_count, anchor_date/anchor_seq) · `house_events` (start/end, all_day, repeat rule, remind_minutes_before) · `comments` (target_type, target_id, parent_id) · `announcements` (pinned, read receipts via `announcement_reads`) · `remarks` (type, status, resolution, converted_to_type/id) · `comments` (target_type, target_id, parent_id) · `maintenance_issues` · `maintenance_updates` · `inventory` · `documents` · `notifications`.
 
-**Chore rotation integrity:** the rotation's sequence position (`cursor`) advances only when a *rotation-sourced* occurrence is generated. A manual reassignment changes `chore_assignments.member_id` and records `reassigned_from`, but never touches the cursor. The next rotation turn therefore goes to whoever was next anyway.
+**Chore rotation (as built):** `chore_rotations` holds `member_order`, `next_index` (the cursor), `generated_count`, and an anchor (`anchor_date` for turn `anchor_seq`). Turn *n* is due at `anchor_date + (n − anchor_seq) × interval`, computed from the anchor rather than step by step, so monthly turns on the 29th–31st never drift. `sync_chores` (called when the app opens and every 30 minutes) creates each turn once it is within the lookahead (min(7 days, period − 1)) as a `chores` row with `rotation_id`, `occurrence_seq` and `rotation_member_id`. Editing the schedule re-anchors from the next not-yet-created turn. Pausing then resuming re-anchors to the first date on or after today (no backlog). A member leaving is removed from every order with the cursor adjusted so the same person stays next, and their open chores become unassigned. The calendar previews future turns with an identical TypeScript implementation (parity-tested). House events are stored once with a repeat rule and expanded on the client. Comments are a generic `comments` table (target_type, target_id, one level of replies, soft delete). Reminders are computed in the client from settings (`chore_reminder_days`, `reminder_days_before`); push delivery is Phase 6.
+
+**Chore rotation integrity:** the rotation's sequence position (`cursor`) advances only when a *rotation-sourced* occurrence is generated. A manual reassignment changes `chores.assigned_member_id` only (`rotation_member_id` keeps whose turn it was) and never touches the cursor. The next rotation turn therefore goes to whoever was next anyway.
 
 ---
 
@@ -246,7 +250,7 @@ Every table has a `uuid` PK (`gen_random_uuid()`), `household_id` FK (except `pr
 |---|---|---|
 | **1** | Foundation, auth, household creation, invitations, members, design system, dashboard shell, settings | Sign up → create household → invite → second user accepts. Isolation tests pass |
 | **2** | Rent, bills, split engine, shared expenses, reimbursements, settlement, adjustments, finance tests | All split/rent/reimbursement/balance/RLS tests pass. UI flows work end-to-end on the live DB |
-| 3 | Chores + rotation, manual assignment, calendar, reminders | Rotation integrity tests |
+| **3** | Chores + rotation, manual assignment, calendar, reminders | Rotation integrity tests pass ✓ |
 | 4 | Notice board, remarks (convert → chore/maintenance), maintenance | |
 | 5 | Inventory, documents, reports & charts | Reports never count transfers as spending |
 | 6 | Notifications (in-app + Web Push), PWA polish, security review, E2E, Vercel deploy | |

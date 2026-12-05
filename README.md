@@ -1,6 +1,6 @@
 # HomeBase
 
-**The shared-house app for housemates who rent together.** Track rent contributions and the landlord payment, split utility bills and shared purchases, see who owes whom in real time, and settle up whenever you like. Installable on iPhone as a PWA.
+**The shared-house app for housemates who rent together.** Track rent contributions and the landlord payment, split utility bills and shared purchases, see who owes whom in real time, and settle up whenever you like. Share the chores fairly with rotations, and keep the house calendar in one place. Installable on iPhone as a PWA.
 
 Everyone is a tenant. There's no landlord portal and no property management. HomeBase runs your own household.
 
@@ -8,7 +8,7 @@ React 19 · TypeScript · Vite · Tailwind CSS v4 · shadcn/ui · Lucide · Rech
 
 * **Architecture, screens, ER diagram, schema, financial model, roadmap:** [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
 
-## What's built (Phases 1 & 2)
+## What's built (Phases 1–3)
 
 | Area | Highlights |
 |---|---|
@@ -17,11 +17,13 @@ React 19 · TypeScript · Vite · Tailwind CSS v4 · shadcn/ui · Lucide · Rech
 | Bills & utilities | TNB, water, internet, sewerage… Equal / percentage / custom splits with a live preview. Shares become debts only when someone pays the provider. Bill and receipt attachments |
 | Shared expenses | Groceries, cleaning, drinking water, equipment, repairs… Payer, category, receipts, splits |
 | Balances & settle up | Your balance, everyone's net, who owes whom, a line-by-line explanation of every balance, repayments allocated oldest-first or to chosen items, net-off of mutual debts, optional fewest-transfers suggestions with reversible **Simplify debts**, voids, reversals, adjustments |
+| Chores | One-off chores and repeating **rotations** (daily / weekly / monthly, every *n*) that take turns in a set order. Board grouped by overdue / today / this week, one-tap done with undo, start, skip, cancel, reopen, reassign, priorities, photos, comments, per-chore history and a completion history with a 30-day per-person summary. Covering someone’s turn never changes whose turn is next, and a housemate leaving is removed from rotations without shifting the order |
+| Calendar & reminders | Month grid and upcoming list of bills, rent, chores, planned rotation turns and house events (repeating, all-day, reminders), filters, event pages with comments. In-app reminders bell and dashboard panel driven by house settings. **Add to my calendar** exports an .ics file with alarms for phone calendars |
 | Integrity | `NUMERIC(12,2)` money (integer sen in TS), an append-only obligation ledger, atomic RPCs with pair locks, overpayment and duplicate-submit protection, immutable finalised records, full activity log |
 | Security | RLS on every table, finance writes only through validated `SECURITY DEFINER` RPCs, household-scoped private storage with signed URLs, no service-role key anywhere |
 | UX | Light and dark themes, a desktop sidebar, mobile bottom navigation, quick-add, loading / empty / error / confirmation states, offline read-only mode |
 
-Later phases (chores, calendar, notice board, maintenance, inventory, documents, reports, notifications) are planned in the roadmap.
+Later phases (notice board, remarks, maintenance, inventory, documents, reports, push notifications) are planned in the roadmap.
 
 ## Setup
 
@@ -50,7 +52,7 @@ npm run dev                           # http://localhost:5173
 On a local or throwaway project, run in the SQL editor (or `psql`):
 
 1. `supabase/seeds/demo_users.sql`: creates `aiman@` / `ben@` / `chloe@demo.homebase.test`, password `HomeBase-demo-2026`
-2. `supabase/seeds/demo_data.sql`: creates their house with two rent months, four bills, four expenses and repayments
+2. `supabase/seeds/demo_data.sql`: creates their house with two rent months, four bills, four expenses, repayments, four chore rotations with some history, one-off chores and house events
 
 ## Scripts
 
@@ -73,5 +75,8 @@ On a local or throwaway project, run in the SQL editor (or `psql`):
   * **Balances:** reimbursements never counted as spending, member nets summing to zero.
   * **Rent:** contribution snapshots, settled only after both contributions and the landlord payment, direct-to-landlord offset.
   * **Membership:** invitation rules, owner-only actions.
+  * **Chores:** rotation turn generation, idempotent sync, reassignment never moving the sequence, order edits and re-anchored schedules, members leaving, month-end dates, pause/resume without backlog, status rules, permissions.
+  * **Rotation parity:** TypeScript turn projection matches what the database later generates (300 random schedules).
+  * **Events & comments:** validation, creator/owner deletion, threaded replies, author-only edits, soft deletes.
   * **Isolation:** households can't see each other's data (RLS), and direct table writes are blocked.
   * **Seed:** the demo seed loads.

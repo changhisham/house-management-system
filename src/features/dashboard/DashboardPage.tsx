@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { ArrowRight, CheckCircle2, HandCoins, Home, Receipt, ShoppingBag, TrendingUp, UserPlus, Wallet } from 'lucide-react'
+import { ArrowRight, BellRing, CalendarDays, CheckCircle2, ClipboardCheck, HandCoins, Home, Receipt, ShoppingBag, TrendingUp, UserPlus, Wallet } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { ChartCard, MoneyBarChart, SERIES_COLORS } from '@/components/charts/charts'
@@ -18,6 +18,13 @@ import { useBills, useFinanceKey, useMemberBalances, useObligations, useRentPeri
 import { TransferDialog, type TransferPreset } from '@/features/finance/TransferDialog'
 import { ActivityList, useActivity } from '@/features/activity/ActivityFeed'
 import { RENT_STATUS_LABEL, RentProgress, monthLabel } from '@/features/rent/RentPage'
+import { isOpen, useChores, useEvents } from '@/features/chores/api'
+import { ChoreRow, useQuickDone } from '@/features/chores/ChoreParts'
+import { EVENT_CATEGORIES, eventTime } from '@/features/calendar/items'
+import { ReminderList } from '@/features/reminders/RemindersBell'
+import { useReminders } from '@/features/reminders/useReminders'
+import { expandOccurrences } from '@/lib/recurrence'
+import { format } from 'date-fns'
 
 function greeting() {
   const h = new Date().getHours()
@@ -35,6 +42,14 @@ export default function DashboardPage() {
   const mineOpen = useObligations({ openOnly: true })
   const activity = useActivity(40)
   const [repay, setRepay] = useState<TransferPreset | undefined>()
+  const chores = useChores()
+  const events = useEvents()
+  const { reminders } = useReminders()
+  const { done, pending } = useQuickDone()
+  const myChores = (chores.data ?? [])
+    .filter((c) => isOpen(c) && c.assigned_member_id === me?.id)
+    .sort((a, b) => (a.due_date ?? '9999').localeCompare(b.due_date ?? '9999'))
+  const comingUp = useMemo(() => expandOccurrences(events.data ?? [], new Date(), new Date(Date.now() + 14 * 86_400_000), 5000).slice(0, 4), [events.data])
 
   const spending = useRows<{ month: string; kind: string; amount: string }>([...key, 'spending'], () =>
     supabase.from('v_monthly_spending').select('month,kind,amount').eq('household_id', key[1]).gte('month', toISODate(new Date(new Date().getFullYear(), new Date().getMonth() - 5, 1))),
@@ -146,6 +161,21 @@ export default function DashboardPage() {
             )}
           </Section>
 
+          <Section title="My chores" actions={<Button size="sm" variant="ghost" asChild><Link to="/chores">All chores <ArrowRight /></Link></Button>}>
+            {chores.isLoading ? (
+              <LoadingState rows={2} />
+            ) : myChores.length === 0 ? (
+              <Card className="flex-row items-center gap-3 p-4 text-sm">
+                <ClipboardCheck className="size-5 text-success" /> Nothing on your list.{' '}
+                {(chores.data ?? []).some((c) => isOpen(c) && !c.assigned_member_id) && <Link to="/chores" className="text-primary hover:underline">Pick up an unassigned chore</Link>}
+              </Card>
+            ) : (
+              <ul className="divide-y rounded-xl border bg-card">
+                {myChores.slice(0, 5).map((c) => <ChoreRow key={c.id} chore={c} onDone={done} pending={pending === c.id} showAssignee={false} />)}
+              </ul>
+            )}
+          </Section>
+
           {currentRent && (
             <Section title={`Rent · ${monthLabel(currentRent.period_month)}`}>
               <Link to={`/rent/${currentRent.id}`}>
@@ -166,6 +196,43 @@ export default function DashboardPage() {
         </div>
 
         <div className="space-y-6">
+          <Section title="Reminders">
+            {reminders.length === 0 ? (
+              <Card className="flex-row items-center gap-3 p-4 text-sm"><BellRing className="size-5 text-muted-foreground" /> You’re all caught up.</Card>
+            ) : (
+              <Card className="gap-0 p-1.5">
+                <ReminderList reminders={reminders} limit={5} />
+                {reminders.length > 5 && <p className="px-2 py-1.5 text-xs text-muted-foreground">+{reminders.length - 5} more in the bell</p>}
+              </Card>
+            )}
+          </Section>
+          <Section title="Coming up" actions={<Button size="sm" variant="ghost" asChild><Link to="/calendar">Calendar <ArrowRight /></Link></Button>}>
+            {events.isLoading ? (
+              <LoadingState rows={2} />
+            ) : comingUp.length === 0 ? (
+              <EmptyState icon={CalendarDays} title="No house events in the next 2 weeks" className="py-6" action={<Button size="sm" variant="outline" asChild disabled={!online}><Link to="/calendar?new=1">Add event</Link></Button>} />
+            ) : (
+              <ul className="divide-y rounded-xl border bg-card">
+                {comingUp.map((o) => {
+                  const meta = EVENT_CATEGORIES[o.source.category] ?? EVENT_CATEGORIES.other
+                  return (
+                    <li key={o.key}>
+                      <Link to={`/calendar/events/${o.source.id}`} className="flex items-center gap-3 px-3 py-2.5 text-sm hover:bg-muted/40">
+                        <span className="flex w-10 shrink-0 flex-col items-center rounded-md py-0.5" style={{ backgroundColor: `color-mix(in oklch, ${meta.color} 14%, transparent)` }}>
+                          <span className="text-[10px] font-semibold uppercase" style={{ color: meta.color }}>{format(o.start, 'MMM')}</span>
+                          <span className="text-sm font-semibold leading-tight">{format(o.start, 'd')}</span>
+                        </span>
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate font-medium">{o.source.title}</span>
+                          <span className="block truncate text-xs text-muted-foreground">{format(o.start, 'EEE')} · {eventTime(o.source, o.start, o.end)}</span>
+                        </span>
+                      </Link>
+                    </li>
+                  )
+                })}
+              </ul>
+            )}
+          </Section>
           <Section title="Upcoming bills" actions={<Button size="sm" variant="ghost" asChild><Link to="/bills">All <ArrowRight /></Link></Button>}>
             {bills.isLoading ? (
               <LoadingState rows={3} />

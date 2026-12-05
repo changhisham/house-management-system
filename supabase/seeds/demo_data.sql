@@ -1,7 +1,7 @@
 -- =====================================================================
 -- HomeBase · DEMO DATA (development only — never run in production)
 --
--- Builds a demo house for three existing users:
+-- Builds a demo house (money, chores, rotations, events) for three existing users:
 --   aiman@demo.homebase.test (owner), ben@demo.homebase.test, chloe@demo.homebase.test
 -- Create those users first (supabase/seeds/demo_users.sql does it on a
 -- local/dev Supabase project). Everything is created through the same
@@ -16,6 +16,8 @@ declare
   cat_tnb uuid; cat_water uuid; cat_net uuid; cat_iwk uuid;
   cat_groc uuid; cat_clean uuid; cat_water2 uuid; cat_equip uuid;
   rent_nov uuid; rent_dec uuid; bill uuid; e uuid;
+  rot_bin uuid; rot_bath uuid; rot_mop uuid; ch uuid; ev uuid; cm uuid;
+  friday date := current_date + ((5 - extract(isodow from current_date)::int + 7) % 7);
   this_month date := date_trunc('month', current_date)::date;
   last_month date := (date_trunc('month', current_date) - interval '1 month')::date;
 begin
@@ -106,6 +108,64 @@ begin
   -- A partial repayment for the TNB bill.
   perform set_config('request.jwt.claim.sub', ub::text, true);
   perform public.record_transfer(h, mb, ma, 40.00, current_date - 1, 'duitnow', null, 'For TNB', null, null);
+
+  -- Chores: three rotations with some history, and a few one-off jobs.
+  perform set_config('request.jwt.claim.sub', ua::text, true);
+  rot_bin := public.create_chore_rotation(h, 'Take out the garbage', 'weekly', current_date - 14, array[ma, mb, mc], 1,
+    'Kitchen bin + recycling to the bin centre. Collection is Tuesday morning.', 'garbage', 'medium', null);
+  perform set_config('request.jwt.claim.sub', uc::text, true);
+  rot_bath := public.create_chore_rotation(h, 'Clean the bathroom', 'weekly', current_date - 10, array[mb, mc, ma], 1,
+    'Sink, toilet, shower screen and floor. Supplies are under the sink.', 'bathroom', 'high', null);
+  perform set_config('request.jwt.claim.sub', ub::text, true);
+  rot_mop := public.create_chore_rotation(h, 'Mop the floors', 'weekly', current_date - 7, array[mc, ma, mb], 2, null, 'floor', 'medium', null);
+  perform public.create_chore_rotation(h, 'Deep clean the fridge', 'monthly', current_date + 10, array[ma, mb, mc], 1,
+    'Throw out anything expired, wipe the shelves.', 'kitchen', 'low', 3);
+
+  -- Garbage: Aiman did his turn; Chloe covered Ben's.
+  perform set_config('request.jwt.claim.sub', ua::text, true);
+  select id into ch from public.chores where rotation_id = rot_bin and occurrence_seq = 0;
+  perform public.set_chore_status(ch, 'done', null, ma);
+  perform set_config('request.jwt.claim.sub', ub::text, true);
+  select id into ch from public.chores where rotation_id = rot_bin and occurrence_seq = 1;
+  perform public.assign_chore(ch, mc);
+  perform set_config('request.jwt.claim.sub', uc::text, true);
+  perform public.set_chore_status(ch, 'done', 'Ben was away in Penang', mc);
+  -- Bathroom: Ben did his; Chloe's turn is overdue.
+  perform set_config('request.jwt.claim.sub', ub::text, true);
+  select id into ch from public.chores where rotation_id = rot_bath and occurrence_seq = 0;
+  perform public.set_chore_status(ch, 'done', 'Also replaced the shower curtain', mb);
+  -- Floors: Chloe did hers.
+  perform set_config('request.jwt.claim.sub', uc::text, true);
+  select id into ch from public.chores where rotation_id = rot_mop and occurrence_seq = 0;
+  perform public.set_chore_status(ch, 'done', null, mc);
+
+  perform set_config('request.jwt.claim.sub', uc::text, true);
+  ch := public.create_chore(h, 'Buy a new mop head', current_date + 2, mb, 'The old one is falling apart', 'floor', 'high', null);
+  perform public.add_comment(h, 'chore', ch, 'The microfibre ones at Mr DIY are good.');
+  perform set_config('request.jwt.claim.sub', ub::text, true);
+  perform public.add_comment(h, 'chore', ch, 'Noted, will grab one on Saturday.');
+  perform public.create_chore(h, 'Descale the kettle', null, null, null, 'kitchen', 'low', null);
+  perform set_config('request.jwt.claim.sub', ua::text, true);
+  ch := public.create_chore(h, 'Return the parcel trolley to the guardhouse', current_date - 2, ma, null, 'other', 'medium', null);
+  perform public.set_chore_status(ch, 'done', null, ma);
+
+  -- House events.
+  perform set_config('request.jwt.claim.sub', ua::text, true);
+  ev := public.create_event(h, 'Landlord inspection',
+    ((current_date + 5) + time '10:00') at time zone 'Asia/Kuala_Lumpur', ((current_date + 5) + time '11:00') at time zone 'Asia/Kuala_Lumpur',
+    false, 'landlord', 'Mr Lim is checking the aircon and the kitchen tap. Someone needs to be home.', null, 'none', 1, null, 1440);
+  perform set_config('request.jwt.claim.sub', ub::text, true);
+  cm := public.add_comment(h, 'house_event', ev, 'I work from home that day, I can let him in.');
+  perform set_config('request.jwt.claim.sub', ua::text, true);
+  perform public.add_comment(h, 'house_event', ev, 'Thanks Ben!', cm);
+  perform set_config('request.jwt.claim.sub', uc::text, true);
+  perform public.create_event(h, 'Friday makan',
+    (friday + time '20:00') at time zone 'Asia/Kuala_Lumpur', (friday + time '22:00') at time zone 'Asia/Kuala_Lumpur',
+    false, 'gathering', 'Take turns choosing where to eat.', 'Living room', 'weekly', 2, null, 180);
+  perform set_config('request.jwt.claim.sub', ub::text, true);
+  perform public.create_event(h, 'Aircon servicing',
+    (current_date + 12)::timestamp at time zone 'Asia/Kuala_Lumpur', ((current_date + 12) + time '23:59') at time zone 'Asia/Kuala_Lumpur',
+    true, 'maintenance', 'All three units. Technician comes between 9am and 1pm.', null, 'none', 1, null, 1440);
 
   perform set_config('request.jwt.claim.sub', '', true);
   raise notice 'Demo house created: %', h;

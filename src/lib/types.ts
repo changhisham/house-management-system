@@ -25,6 +25,7 @@ export interface HouseholdSettings {
   default_split_method: SplitMethodName
   reminder_days_before: number
   week_starts_on: number
+  chore_reminder_days: number
 }
 
 export interface Member {
@@ -274,5 +275,91 @@ export interface DocumentRow {
   entity_type: string | null
   entity_id: string | null
   uploaded_by: string | null
+  created_at: string
+}
+
+// ---------- Phase 3: chores, events, comments ----------
+
+export type ChoreCategory = 'kitchen' | 'bathroom' | 'living_room' | 'garbage' | 'floor' | 'laundry' | 'other'
+export type Priority = 'low' | 'medium' | 'high' | 'urgent'
+export type ChoreStatus = 'todo' | 'in_progress' | 'done' | 'skipped' | 'cancelled'
+
+export interface Chore {
+  id: string
+  household_id: string
+  rotation_id: string | null
+  occurrence_seq: number | null
+  title: string
+  description: string | null
+  category: ChoreCategory
+  priority: Priority
+  due_date: string | null
+  assigned_member_id: string | null
+  rotation_member_id: string | null
+  status: ChoreStatus
+  status_note: string | null
+  completed_at: string | null
+  completed_by_member_id: string | null
+  remind_days_before: number | null
+  created_by: string | null
+  created_at: string
+  updated_at: string
+}
+
+export interface ChoreRotation {
+  id: string
+  household_id: string
+  title: string
+  description: string | null
+  category: ChoreCategory
+  priority: Priority
+  frequency: 'daily' | 'weekly' | 'monthly'
+  interval_count: number
+  anchor_date: string
+  anchor_seq: number
+  generated_count: number
+  member_order: string[]
+  next_index: number
+  remind_days_before: number | null
+  is_active: boolean
+  created_by: string | null
+  created_at: string
+  next_due: string | null
+  next_member_id: string | null
+  open_turns: number
+  done_turns: number
+  last_done_at: string | null
+}
+
+export type EventCategory = 'gathering' | 'visitor' | 'landlord' | 'maintenance' | 'inspection' | 'reminder' | 'other'
+
+export interface HouseEvent {
+  id: string
+  household_id: string
+  title: string
+  description: string | null
+  location: string | null
+  category: EventCategory
+  start_at: string
+  end_at: string
+  all_day: boolean
+  recurrence: 'none' | 'daily' | 'weekly' | 'monthly' | 'yearly'
+  recurrence_interval: number
+  recurrence_until: string | null
+  remind_minutes_before: number | null
+  created_by_member_id: string | null
+  created_at: string
+}
+
+export interface Comment {
+  id: string
+  household_id: string
+  target_type: 'chore' | 'house_event'
+  target_id: string
+  parent_id: string | null
+  author_member_id: string | null
+  body: string
+  edited_at: string | null
+  deleted_at: string | null
   created_at: string
 }

@@ -1,6 +1,6 @@
 /** Human-readable household activity, built from the audit log. */
 import { Link } from 'react-router-dom'
-import { Activity, ArrowLeftRight, Ban, FileText, Home, Receipt, Scale, Settings, ShoppingBag, Tag, Users } from 'lucide-react'
+import { Activity, ArrowLeftRight, Ban, CalendarDays, CheckCircle2, ClipboardCheck, FileText, Home, MessageSquare, Pause, Play, Receipt, Repeat, Scale, Settings, ShoppingBag, SkipForward, Tag, Trash2, Users } from 'lucide-react'
 import { DataTable, type Column } from '@/components/common/DataTable'
 import { PageHeader } from '@/components/common/PageHeader'
 import { EmptyState, LoadingState } from '@/components/common/states'
@@ -12,7 +12,7 @@ import { supabase } from '@/lib/supabase'
 import type { ActivityLog } from '@/lib/types'
 import { cn } from '@/lib/utils'
 
-const FEED_TYPES = ['bills', 'shared_expenses', 'rent_periods', 'rent_payments', 'money_transfers', 'financial_adjustments', 'household_members', 'household_invitations', 'households', 'documents', 'bill_categories', 'expense_categories', 'household_settings']
+const FEED_TYPES = ['bills', 'shared_expenses', 'rent_periods', 'rent_payments', 'money_transfers', 'financial_adjustments', 'household_members', 'household_invitations', 'households', 'documents', 'bill_categories', 'expense_categories', 'household_settings', 'chores', 'chore_rotations', 'house_events', 'comments']
 
 export function useActivity(limit = 200) {
   const { householdId } = useHousehold()
@@ -86,6 +86,38 @@ export function useDescribe() {
       case 'expense_categories':
         if (l.action === 'insert') return { actor, icon: Tag, text: `added category “${a.name}”`, to: '/settings?tab=categories' }
         return null
+      case 'chores': {
+        const to = `/chores/${l.entity_id}`
+        const b = (l.before ?? {}) as Record<string, unknown>
+        if (l.action === 'insert') return a.rotation_id ? null : { actor, icon: ClipboardCheck, text: `added chore “${a.title}”${a.assigned_member_id ? ` for ${memberName(a.assigned_member_id as string)}` : ''}`, to }
+        if (l.action === 'delete') return { actor, icon: Trash2, text: `deleted chore “${b.title}”`, tone: 'text-muted-foreground' }
+        if (l.action === 'status:done') return { actor: '', icon: CheckCircle2, text: `${memberName(a.completed_by_member_id as string)} finished “${a.title}”`, to, tone: 'text-success' }
+        if (l.action === 'status:skipped') return { actor, icon: SkipForward, text: `skipped “${a.title}”${a.status_note ? ` — ${a.status_note}` : ''}`, to, tone: 'text-muted-foreground' }
+        if (l.action === 'status:cancelled') return { actor, icon: Ban, text: `cancelled “${a.title}”`, to, tone: 'text-muted-foreground' }
+        if (l.action === 'status:todo' && b.status !== 'in_progress') return { actor, icon: ClipboardCheck, text: `reopened “${a.title}”`, to }
+        if (l.action === 'update' && b.assigned_member_id !== a.assigned_member_id && b.assigned_member_id !== undefined)
+          return { actor, icon: Users, text: a.assigned_member_id ? `gave “${a.title}” to ${memberName(a.assigned_member_id as string)}` : `unassigned “${a.title}”`, to }
+        return null
+      }
+      case 'chore_rotations': {
+        const b = (l.before ?? {}) as Record<string, unknown>
+        const to = '/chores?tab=rotations'
+        if (l.action === 'insert') return { actor, icon: Repeat, text: `set up the rotation “${a.title}”`, to }
+        if (l.action === 'delete') return { actor, icon: Trash2, text: `deleted the rotation “${b.title}”`, tone: 'text-muted-foreground' }
+        if (b.is_active !== a.is_active) return { actor, icon: a.is_active ? Play : Pause, text: `${a.is_active ? 'resumed' : 'paused'} the rotation “${a.title}”`, to }
+        if (b.title !== a.title || JSON.stringify(b.member_order) !== JSON.stringify(a.member_order) || b.frequency !== a.frequency || b.interval_count !== a.interval_count || b.anchor_date !== a.anchor_date)
+          return l.actor_id ? { actor, icon: Repeat, text: `changed the rotation “${a.title}”`, to } : null
+        return null
+      }
+      case 'house_events': {
+        const b = (l.before ?? {}) as Record<string, unknown>
+        if (l.action === 'insert') return { actor, icon: CalendarDays, text: `added “${a.title}” to the calendar`, to: `/calendar/events/${l.entity_id}` }
+        if (l.action === 'delete') return { actor, icon: Trash2, text: `removed “${b.title}” from the calendar`, tone: 'text-muted-foreground' }
+        return { actor, icon: CalendarDays, text: `updated “${a.title}”`, to: `/calendar/events/${l.entity_id}` }
+      }
+      case 'comments':
+        if (l.action !== 'insert') return null
+        return { actor, icon: MessageSquare, text: `commented on ${a.target_type === 'chore' ? 'a chore' : 'an event'}: “${String(a.body).slice(0, 80)}${String(a.body).length > 80 ? '…' : ''}”`, to: a.target_type === 'chore' ? `/chores/${a.target_id}` : `/calendar/events/${a.target_id}` }
       default:
         return null
     }
@@ -96,7 +128,7 @@ export function ActivityList({ logs, isLoading, compact }: { logs: ActivityLog[]
   const describe = useDescribe()
   if (isLoading) return <LoadingState rows={compact ? 4 : 8} />
   const items = (logs ?? []).map((l) => ({ l, d: describe(l) })).filter((x) => x.d)
-  if (!items.length) return <EmptyState icon={Activity} title="No activity yet" description="Bills, expenses, rent and repayments will show up here." className="py-8" />
+  if (!items.length) return <EmptyState icon={Activity} title="No activity yet" description="Bills, expenses, rent, repayments, chores and events will show up here." className="py-8" />
   return (
     <ol className="space-y-0.5">
       {items.slice(0, compact ? 8 : undefined).map(({ l, d }) => {
@@ -147,9 +179,9 @@ export default function ActivityPage() {
         filters={[{
           key: 'type', label: 'Types',
           options: [
-            { value: 'money', label: 'Money' }, { value: 'house', label: 'House & people' },
+            { value: 'money', label: 'Money' }, { value: 'chores', label: 'Chores & calendar' }, { value: 'house', label: 'House & people' },
           ],
-          value: (r) => (['household_members', 'household_invitations', 'households', 'household_settings'].includes(r.l.entity_type) ? 'house' : 'money'),
+          value: (r) => (['household_members', 'household_invitations', 'households', 'household_settings'].includes(r.l.entity_type) ? 'house' : ['chores', 'chore_rotations', 'house_events', 'comments'].includes(r.l.entity_type) ? 'chores' : 'money'),
         }]}
         empty={<EmptyState icon={Activity} title="No activity yet" />}
       />

@@ -17,6 +17,10 @@ const BillsPage = lazy(() => import('@/features/bills/BillsPage'))
 const BillDetailPage = lazy(() => import('@/features/bills/BillDetailPage'))
 const ExpensesPage = lazy(() => import('@/features/expenses/ExpensesPage'))
 const ExpenseDetailPage = lazy(() => import('@/features/expenses/ExpenseDetailPage'))
+const ChoresPage = lazy(() => import('@/features/chores/ChoresPage'))
+const ChoreDetailPage = lazy(() => import('@/features/chores/ChoreDetailPage'))
+const CalendarPage = lazy(() => import('@/features/calendar/CalendarPage'))
+const EventDetailPage = lazy(() => import('@/features/calendar/EventDetailPage'))
 const MembersPage = lazy(() => import('@/features/members/MembersPage'))
 const ActivityPage = lazy(() => import('@/features/activity/ActivityFeed'))
 const SettingsPage = lazy(() => import('@/features/settings/SettingsPage'))
@@ -73,6 +77,10 @@ export default function App() {
         <Route path="bills/:id" element={<BillDetailPage />} />
         <Route path="expenses" element={<ExpensesPage />} />
         <Route path="expenses/:id" element={<ExpenseDetailPage />} />
+        <Route path="chores" element={<ChoresPage />} />
+        <Route path="chores/:id" element={<ChoreDetailPage />} />
+        <Route path="calendar" element={<CalendarPage />} />
+        <Route path="calendar/events/:id" element={<EventDetailPage />} />
         <Route path="members" element={<MembersPage />} />
         <Route path="activity" element={<ActivityPage />} />
         <Route path="settings" element={<SettingsPage />} />

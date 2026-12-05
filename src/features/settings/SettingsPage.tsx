@@ -18,25 +18,27 @@ import type { Category } from '@/lib/types'
 import { useCategories } from '@/features/finance/api'
 import { Field, OptionSelect } from '@/features/finance/forms'
 
-const TABS = ['profile', 'household', 'money', 'categories', 'appearance'] as const
+const TABS = ['profile', 'household', 'money', 'reminders', 'categories', 'appearance'] as const
 
 export default function SettingsPage() {
   const [params, setParams] = useSearchParams()
   const tab = (TABS as readonly string[]).includes(params.get('tab') ?? '') ? params.get('tab')! : 'profile'
   return (
     <>
-      <PageHeader title="Settings" description="Your profile, your house and how money is shared." />
+      <PageHeader title="Settings" description="Your profile, your house, money, chores and reminders." />
       <Tabs value={tab} onValueChange={(v) => setParams({ tab: v }, { replace: true })}>
         <TabsList className="mb-5 flex h-auto w-full flex-wrap justify-start sm:w-fit">
           <TabsTrigger value="profile">My profile</TabsTrigger>
           <TabsTrigger value="household">House</TabsTrigger>
           <TabsTrigger value="money">Money</TabsTrigger>
+          <TabsTrigger value="reminders">Chores & reminders</TabsTrigger>
           <TabsTrigger value="categories">Categories</TabsTrigger>
           <TabsTrigger value="appearance">Appearance</TabsTrigger>
         </TabsList>
         <TabsContent value="profile"><ProfileSettings /></TabsContent>
         <TabsContent value="household"><HouseholdSettingsTab /></TabsContent>
         <TabsContent value="money"><MoneySettings /></TabsContent>
+        <TabsContent value="reminders"><ReminderSettings /></TabsContent>
         <TabsContent value="categories"><CategorySettings /></TabsContent>
         <TabsContent value="appearance"><Appearance /></TabsContent>
       </Tabs>
@@ -132,15 +134,14 @@ function HouseholdSettingsTab() {
 function MoneySettings() {
   const { settings, householdId, isOwner, refetch } = useHousehold()
   const online = useOnline()
-  const [s, setS] = useState({ rent_due_day: '1', default_split_method: 'equal', reminder_days_before: '3' })
+  const [s, setS] = useState({ rent_due_day: '1', default_split_method: 'equal' })
   useEffect(() => {
-    if (settings) setS({ rent_due_day: String(settings.rent_due_day), default_split_method: settings.default_split_method, reminder_days_before: String(settings.reminder_days_before) })
+    if (settings) setS({ rent_due_day: String(settings.rent_due_day), default_split_method: settings.default_split_method })
   }, [settings])
   const due = Number(s.rent_due_day)
-  const rem = Number(s.reminder_days_before)
-  const invalid = !Number.isInteger(due) || due < 1 || due > 28 || !Number.isInteger(rem) || rem < 0 || rem > 30
+  const invalid = !Number.isInteger(due) || due < 1 || due > 28
   const save = useMut(
-    async () => unwrap(await supabase.from('household_settings').update({ rent_due_day: due, default_split_method: s.default_split_method, reminder_days_before: rem }).eq('household_id', householdId)),
+    async () => unwrap(await supabase.from('household_settings').update({ rent_due_day: due, default_split_method: s.default_split_method }).eq('household_id', householdId)),
     { success: 'Settings saved', invalidate: [['household']], onSuccess: refetch },
   )
   return (
@@ -149,12 +150,46 @@ function MoneySettings() {
       <Field label="Default split for bills & expenses">
         <OptionSelect options={[{ value: 'equal', label: 'Equally' }, { value: 'percentage', label: 'By percentage' }, { value: 'custom', label: 'Custom amounts' }]} value={s.default_split_method} onChange={(v) => isOwner && setS({ ...s, default_split_method: v })} />
       </Field>
-      <Field label="Flag bills due within (days)" hint="Bills due this soon are highlighted on the dashboard."><Input type="number" min={0} max={30} value={s.reminder_days_before} disabled={!isOwner} onChange={(e) => setS({ ...s, reminder_days_before: e.target.value })} /></Field>
       {isOwner ? (
         <Button className="self-start" onClick={() => save.mutate(undefined)} disabled={!online || save.isPending || invalid}>{save.isPending && <Loader2 className="animate-spin" />} Save</Button>
       ) : (
         <p className="text-xs text-muted-foreground">Only the house owner can change these.</p>
       )}
+    </Card>
+  )
+}
+
+function ReminderSettings() {
+  const { settings, householdId, isOwner, refetch } = useHousehold()
+  const online = useOnline()
+  const navigate = useNavigate()
+  const [s, setS] = useState({ chore_reminder_days: '1', reminder_days_before: '3', week_starts_on: '1' })
+  useEffect(() => {
+    if (settings) setS({ chore_reminder_days: String(settings.chore_reminder_days), reminder_days_before: String(settings.reminder_days_before), week_starts_on: String(settings.week_starts_on) })
+  }, [settings])
+  const chore = Number(s.chore_reminder_days)
+  const bill = Number(s.reminder_days_before)
+  const invalid = !Number.isInteger(chore) || chore < 0 || chore > 14 || !Number.isInteger(bill) || bill < 0 || bill > 30
+  const save = useMut(
+    async () => unwrap(await supabase.from('household_settings').update({ chore_reminder_days: chore, reminder_days_before: bill, week_starts_on: Number(s.week_starts_on) }).eq('household_id', householdId)),
+    { success: 'Settings saved', invalidate: [['household']], onSuccess: refetch },
+  )
+  return (
+    <Card className="max-w-xl gap-4 p-5">
+      <Field label="Remind about chores (days before due)" hint="The default for chores and rotations. Each one can override it. 0 = on the day."><Input type="number" min={0} max={14} value={s.chore_reminder_days} disabled={!isOwner} onChange={(e) => setS({ ...s, chore_reminder_days: e.target.value })} /></Field>
+      <Field label="Remind about bills & rent (days before due)" hint="Unpaid bills and rent due this soon show in the reminders bell and are highlighted on the dashboard."><Input type="number" min={0} max={30} value={s.reminder_days_before} disabled={!isOwner} onChange={(e) => setS({ ...s, reminder_days_before: e.target.value })} /></Field>
+      <Field label="Calendar weeks start on">
+        <OptionSelect options={[{ value: '1', label: 'Monday' }, { value: '0', label: 'Sunday' }]} value={s.week_starts_on} onChange={(v) => isOwner && setS({ ...s, week_starts_on: v })} />
+      </Field>
+      {isOwner ? (
+        <Button className="self-start" onClick={() => save.mutate(undefined)} disabled={!online || save.isPending || invalid}>{save.isPending && <Loader2 className="animate-spin" />} Save</Button>
+      ) : (
+        <p className="text-xs text-muted-foreground">Only the house owner can change these.</p>
+      )}
+      <div className="flex items-center justify-between gap-3 border-t pt-4 text-sm">
+        <span className="text-muted-foreground">Chore rotations (who takes turns, how often) are managed on the Chores page.</span>
+        <Button size="sm" variant="outline" onClick={() => navigate('/chores?tab=rotations')}>Manage rotations</Button>
+      </div>
     </Card>
   )
 }

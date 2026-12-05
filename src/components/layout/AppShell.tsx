@@ -1,7 +1,7 @@
 import { Suspense, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useTheme } from 'next-themes'
-import { ArrowLeftRight, Check, Home, LogOut, Menu, Monitor, Moon, MoreHorizontal, Plus, Receipt, ShoppingBag, Sun, UserRound, Wifi, WifiOff } from 'lucide-react'
+import { ArrowLeftRight, CalendarPlus, Check, ClipboardCheck, Home, LogOut, Menu, Monitor, Moon, MoreHorizontal, Plus, Receipt, ShoppingBag, Sun, UserRound, Wifi, WifiOff } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
@@ -18,6 +18,8 @@ import { useOnline } from '@/hooks/useOnline'
 import { memberDisplayName, useHousehold } from '@/hooks/useHousehold'
 import { MemberAvatar } from '@/components/common/display'
 import { cn } from '@/lib/utils'
+import { useChoreSync } from '@/features/chores/api'
+import { RemindersBell } from '@/features/reminders/RemindersBell'
 import { Logo } from './Logo'
 import { GROUP_LABELS, MOBILE_PRIMARY, NAV, type NavItem } from './nav'
 
@@ -78,6 +80,8 @@ function QuickAdd() {
     { label: 'Shared expense', icon: ShoppingBag, to: '/expenses?new=1' },
     { label: 'Bill', icon: Receipt, to: '/bills?new=1' },
     { label: 'Repayment', icon: ArrowLeftRight, to: '/balances?pay=1' },
+    { label: 'Chore', icon: ClipboardCheck, to: '/chores?new=1' },
+    { label: 'Event', icon: CalendarPlus, to: '/calendar?new=1' },
   ]
   return (
     <DropdownMenu>
@@ -174,6 +178,7 @@ export function AppShell() {
   const [drawerOpen, setDrawerOpen] = useState(false)
   const location = useLocation()
   const online = useOnline()
+  useChoreSync()
 
   const primary = items.filter((i) => MOBILE_PRIMARY.includes(i.to))
   const more = items.filter((i) => !MOBILE_PRIMARY.includes(i.to))
@@ -205,6 +210,7 @@ export function AppShell() {
             <div className="ml-auto flex items-center gap-1.5">
               <OnlineBadge />
               <QuickAdd />
+              <RemindersBell />
               <UserMenu />
             </div>
           </div>
