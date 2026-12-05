@@ -7,7 +7,6 @@ import { useMutation, useQuery, useQueryClient, type QueryKey } from '@tanstack/
 import { toast } from 'sonner'
 import { friendlyError } from '@/lib/errors'
 import { supabase, unwrap } from '@/lib/supabase'
-import { useProperty } from './useProperty'
 
 export function useRows<T>(key: QueryKey, fn: () => PromiseLike<{ data: unknown; error: unknown }>, enabled = true) {
   return useQuery({
@@ -54,37 +53,7 @@ export async function rpc<T = unknown>(fn: string, args: Record<string, unknown>
   return data as T
 }
 
-/** Common lookups scoped to the current property. */
-export function useLookups() {
-  const { propertyId } = useProperty()
-  const rooms = useRows<{ id: string; name: string; status: string; max_occupants: number }>(
-    ['rooms', propertyId, 'lookup'],
-    () => supabase.from('rooms').select('id,name,status,max_occupants').eq('property_id', propertyId).order('name'),
-    Boolean(propertyId),
-  )
-  const occupants = useRows<{ id: string; full_name: string; status: string }>(
-    ['occupants', propertyId, 'lookup'],
-    () => supabase.from('occupants').select('id,full_name,status').eq('property_id', propertyId).order('full_name'),
-    Boolean(propertyId),
-  )
-  const admins = useRows<{ id: string; full_name: string | null; email: string; status: string }>(
-    ['profiles', 'lookup'],
-    () => supabase.from('profiles').select('id,full_name,email,status').eq('status', 'active').order('full_name'),
-  )
-  const paymentMethods = useRows<{ code: string; name: string; is_active: boolean }>(
-    ['payment_methods'],
-    () => supabase.from('payment_methods').select('*').order('sort_order'),
-  )
-  return {
-    rooms: rooms.data ?? [],
-    occupants: occupants.data ?? [],
-    admins: admins.data ?? [],
-    paymentMethods: paymentMethods.data ?? [],
-    roomName: (id: string | null | undefined) => rooms.data?.find((r) => r.id === id)?.name ?? '—',
-    occupantName: (id: string | null | undefined) => occupants.data?.find((o) => o.id === id)?.full_name ?? '—',
-    adminName: (id: string | null | undefined) => {
-      const a = admins.data?.find((x) => x.id === id)
-      return a ? (a.full_name ?? a.email) : '—'
-    },
-  }
+/** Short random key so a double-tapped submit can't record the same money twice. */
+export function newIdempotencyKey(): string {
+  return crypto.randomUUID()
 }

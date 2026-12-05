@@ -3,7 +3,7 @@ import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 /**
  * Only the public anon key and URL are used in the browser. Every query is
  * constrained by Row Level Security; privileged operations run in
- * SECURITY DEFINER database functions or the invite-admin Edge Function.
+ * SECURITY DEFINER database functions or database functions.
  * The service-role key must never be exposed via VITE_* variables.
  */
 const url = import.meta.env.VITE_SUPABASE_URL as string | undefined
@@ -20,7 +20,7 @@ export const supabase: SupabaseClient = createClient(url ?? 'http://localhost:54
   },
 })
 
-export const DOCUMENTS_BUCKET = 'documents'
+export const DOCUMENTS_BUCKET = 'household-files'
 
 /** Throw on Supabase errors so React Query surfaces them consistently. */
 export function unwrap<T>(res: { data: unknown; error: { message: string; code?: string; details?: string; hint?: string } | null }): T {

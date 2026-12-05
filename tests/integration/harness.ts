@@ -69,16 +69,48 @@ export async function one<T = Record<string, unknown>>(db: DB, sql: string, para
   return res.rows[0]
 }
 
-export async function createAdmin(db: DB, email: string, roleKey: string, propertyId: string | null = null) {
+/** Create an auth user (the profile is created by the on_auth_user_created trigger). */
+export async function createUser(db: DB, email: string, fullName: string) {
   await asSystem(db)
-  const { id } = await one<{ id: string }>(db, `insert into auth.users (email) values ($1) returning id`, [email])
-  await db.query(`select set_config('homebase.system_op','on',false)`)
-  await db.query(`update public.profiles set status = 'active' where id = $1`, [id])
-  await db.query(
-    `insert into public.role_assignments (profile_id, role_id, property_id)
-     select $1, id, $2 from public.roles where key = $3`,
-    [id, propertyId, roleKey],
+  const { id } = await one<{ id: string }>(
+    db,
+    `insert into auth.users (email, raw_user_meta_data) values ($1, jsonb_build_object('full_name', $2::text)) returning id`,
+    [email, fullName],
   )
-  await db.query(`select set_config('homebase.system_op','',false)`)
   return id
+}
+
+/**
+ * Call a function as a user. Arguments are passed by name so tests read
+ * like the PostgREST calls the app makes: call(db, uid, 'fn', { p_x: 1 }).
+ */
+export async function call<T = unknown>(db: DB, userId: string, fn: string, args: Record<string, unknown> = {}): Promise<T> {
+  await asUser(db, userId)
+  const names = Object.keys(args)
+  const sqlArgs = names.map((n, i) => `${n} => $${i + 1}`).join(', ')
+  const values = names.map((n) => {
+    const v = args[n]
+    return v !== null && typeof v === 'object' && !Array.isArray(v) ? JSON.stringify(v) : Array.isArray(v) && v.length && typeof v[0] === 'object' ? JSON.stringify(v) : v
+  })
+  const res = await db.query<{ r: T }>(`select public.${fn}(${sqlArgs}) as r`, values)
+  return res.rows[0]?.r as T
+}
+
+/** Query as a user (RLS applies). */
+export async function rows<T = Record<string, unknown>>(db: DB, userId: string, sql: string, params: unknown[] = []): Promise<T[]> {
+  await asUser(db, userId)
+  return (await db.query<T>(sql, params)).rows
+}
+
+/** Expect a promise to reject with a message matching the pattern. */
+export async function rejects(p: Promise<unknown>, pattern: RegExp) {
+  let error: unknown
+  try {
+    await p
+  } catch (err) {
+    error = err
+  }
+  if (!error) throw new Error(`Expected rejection matching ${pattern}`)
+  const msg = (error as Error).message
+  if (!pattern.test(msg)) throw new Error(`Expected error matching ${pattern} but got: ${msg}`)
 }

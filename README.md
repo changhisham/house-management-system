@@ -1,42 +1,56 @@
 # HomeBase
 
-**Shared-house management for owners and administrators.** Rooms, occupants, house bills with a validated allocation engine, payments with credits/refunds/reversals, expenses, calendar, tasks and chores, maintenance, inventory, documents, reports, notifications, roles and a full audit trail. Installable as a PWA on iPhone.
+**The shared-house app for housemates who rent together.** Track rent contributions and the landlord payment, split utility bills and shared purchases, see who owes whom in real time, and settle up whenever you like. Installable on iPhone as a PWA.
 
-React 19 · TypeScript · Vite · Tailwind CSS v4 · shadcn/ui · Lucide · Supabase (PostgreSQL, Auth, Storage, Edge Functions) · Vercel
+Everyone is a tenant. There's no landlord portal and no property management. HomeBase runs your own household.
 
-* **Architecture, ER diagram, routes, financial model:** [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
-* **Production deployment:** [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)
+React 19 · TypeScript · Vite · Tailwind CSS v4 · shadcn/ui · Lucide · Recharts · React Hook Form + Zod · Supabase (PostgreSQL, Auth, Storage) · Vercel
 
-## Highlights
+* **Architecture, screens, ER diagram, schema, financial model, roadmap:** [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
 
-* **Money done right.** `NUMERIC(12,2)` in Postgres, integer cents in TypeScript, exact BigInt proportional splits. Balances are derived from an append-only ledger, and every financial operation is a single locked, idempotent database transaction.
-* **Allocation engine.** Equal, percentage or custom splits; daily proration by occupancy dates; owner/house remainder; templates; per-occupant contribution arrangements. Drafts can be edited; finalized allocations are immutable and corrected only through audited adjustments.
-* **Security first.** Invite-only auth, five roles × 28 permissions, RLS on every table, server-side permission checks in every RPC, private storage with signed URLs, a CSP, and no secrets in the browser.
-* **Audit everything.** Actor, timestamp, entity, action, before/after and reason for every change.
-* **Works on a phone.** Responsive layout with a sidebar on desktop and a bottom nav on mobile, dark and light themes, offline-safe PWA.
+## What's built (Phases 1 & 2)
 
-## Local development
+| Area | Highlights |
+|---|---|
+| Accounts & house | Email sign-up and sign-in, password reset, create a house, invite housemates with a private one-time link (WhatsApp / email), owner-only membership management, ownership transfer, leave or delete the house |
+| Rent | Per-member contributions snapshotted each month, a rent collector, partial and multiple contributions, landlord payments recorded separately, direct-to-landlord payments auto-offset. A month is **settled** only when the shares are in *and* the landlord is paid |
+| Bills & utilities | TNB, water, internet, sewerage… Equal / percentage / custom splits with a live preview. Shares become debts only when someone pays the provider. Bill and receipt attachments |
+| Shared expenses | Groceries, cleaning, drinking water, equipment, repairs… Payer, category, receipts, splits |
+| Balances & settle up | Your balance, everyone's net, who owes whom, a line-by-line explanation of every balance, repayments allocated oldest-first or to chosen items, net-off of mutual debts, optional fewest-transfers suggestions with reversible **Simplify debts**, voids, reversals, adjustments |
+| Integrity | `NUMERIC(12,2)` money (integer sen in TS), an append-only obligation ledger, atomic RPCs with pair locks, overpayment and duplicate-submit protection, immutable finalised records, full activity log |
+| Security | RLS on every table, finance writes only through validated `SECURITY DEFINER` RPCs, household-scoped private storage with signed URLs, no service-role key anywhere |
+| UX | Light and dark themes, a desktop sidebar, mobile bottom navigation, quick-add, loading / empty / error / confirmation states, offline read-only mode |
 
-Prerequisites: Node 20+ (tested on Node 26), and a Supabase project (cloud, or local via `npx supabase start` with Docker).
+Later phases (chores, calendar, notice board, maintenance, inventory, documents, reports, notifications) are planned in the roadmap.
+
+## Setup
+
+Prerequisites: Node 20+ and a Supabase project (cloud, or local via `npx supabase start` with Docker).
 
 ```bash
 npm install
-cp .env.example .env.local        # fill in VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY
+cp .env.example .env.local            # set VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY
 
-# Database (cloud project)
+# Database
 npx supabase link --project-ref <ref>
-npx supabase db push --linked     # applies supabase/migrations
-# …or local stack
-npx supabase start && npx supabase db reset
+npx supabase db push --linked         # applies supabase/migrations in order
 
-# First Owner: create a user in Supabase Auth, then in the SQL editor:
-#   select public.bootstrap_owner('you@example.com');
-
-# Optional demo data (NOT for production)
-psql "<db-url>" -f supabase/seeds/demo_seed.sql
-
-npm run dev                       # http://localhost:5173
+npm run dev                           # http://localhost:5173
 ```
+
+**Supabase dashboard settings (cloud projects):**
+
+1. Authentication → Sign In / Providers → Email: **enable sign-ups**. Keep "Confirm email" on.
+2. Authentication → URL Configuration: set the Site URL to your app URL. Add `https://<your-app>/**` (and `http://localhost:5173/**` for development) to the Redirect URLs, so confirmation, invite and reset links come back to the app.
+
+**First use:** sign up → *Set up our house* → Housemates → *Invite housemate* → send the link. Your housemate opens it, creates their account with the invited email, and taps *Join*.
+
+### Demo data (development only)
+
+On a local or throwaway project, run in the SQL editor (or `psql`):
+
+1. `supabase/seeds/demo_users.sql`: creates `aiman@` / `ben@` / `chloe@demo.homebase.test`, password `HomeBase-demo-2026`
+2. `supabase/seeds/demo_data.sql`: creates their house with two rent months, four bills, four expenses and repayments
 
 ## Scripts
 
@@ -44,18 +58,20 @@ npm run dev                       # http://localhost:5173
 |---|---|
 | `npm run dev` | Vite dev server |
 | `npm run build` | Typecheck + production build (with service worker) |
-| `npm run preview` | Serve the production build locally |
 | `npm test` | All tests (unit + integration) |
-| `npm run test:unit` | Finance library unit tests |
-| `npm run test:integration` | Runs every migration on in-process PostgreSQL (PGlite) and exercises the workflows with RLS active |
+| `npm run test:unit` | Split engine and settlement unit tests |
+| `npm run test:integration` | Applies every migration to in-process PostgreSQL (PGlite) and exercises the real RPCs with RLS on |
 | `npm run typecheck` | TypeScript only |
-| `npm run pwa:assets` | Regenerate PWA icons from `public/logo.svg` |
 
 ## Tests
 
-* **Unit** (`src/lib/finance/__tests__`): allocation (equal / weights / percentage / fixed, proration, vacancy policies, rounding exactness, owner remainder, validation), occupancy eligibility (inclusive dates, mid-period room moves), payment allocation (FIFO, caps, explicit credit), balances (adjustments, reversals, credit), money parsing.
-* **Integration** (`tests/integration`): the real migrations run on PostgreSQL via PGlite, with RLS and grants enforced, as Owner / Finance / Maintenance / Viewer users. Covers occupancy overlap and capacity, allocation finalize validation and immutability, partial payments, idempotency, overpayment credit, refunds, reversals, adjustments, permission enforcement, recurring bill de-duplication, recurring tasks, reports that don't double-count, notification de-duplication, owner protections, and demo seed load/reset.
-
-## Project structure
-
-See [docs/ARCHITECTURE.md §2](docs/ARCHITECTURE.md#2-repository-layout).
+* **Unit** (`src/lib/finance/__tests__`): equal / percentage / custom splits, rounding exactness over random inputs, percent parsing, settle-up suggestions.
+* **Integration** (`tests/integration`), run against the real migrations:
+  * **Splits:** equal, percentage and custom splits, plus SQL ↔ TypeScript parity over 150 random splits.
+  * **Bills:** unpaid → paid obligations, paid-bill immutability, voids, idempotent bills.
+  * **Repayments:** partial and multiple repayments, explicit allocation, overpayment and duplicate-settlement prevention, reversals, credit from voided items, net-off, debt simplification and undo.
+  * **Balances:** reimbursements never counted as spending, member nets summing to zero.
+  * **Rent:** contribution snapshots, settled only after both contributions and the landlord payment, direct-to-landlord offset.
+  * **Membership:** invitation rules, owner-only actions.
+  * **Isolation:** households can't see each other's data (RLS), and direct table writes are blocked.
+  * **Seed:** the demo seed loads.

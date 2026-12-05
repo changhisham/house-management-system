@@ -6,7 +6,7 @@ import { ThemeProvider } from 'next-themes'
 import { Toaster } from '@/components/ui/sonner'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { AuthProvider } from '@/hooks/useAuth'
-import { PropertyProvider } from '@/hooks/useProperty'
+import { HouseholdProvider } from '@/hooks/useHousehold'
 import { registerServiceWorker } from '@/pwa'
 import App from './App'
 import './index.css'
@@ -30,12 +30,12 @@ createRoot(document.getElementById('root')!).render(
       <QueryClientProvider client={queryClient}>
         <BrowserRouter>
           <AuthProvider>
-            <PropertyProvider>
+            <HouseholdProvider>
               <TooltipProvider>
                 <App />
                 <Toaster richColors closeButton position="top-right" />
               </TooltipProvider>
-            </PropertyProvider>
+            </HouseholdProvider>
           </AuthProvider>
         </BrowserRouter>
       </QueryClientProvider>

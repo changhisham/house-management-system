@@ -7,7 +7,7 @@ import { useMut, useRows } from '@/hooks/useData'
 import { useAuth } from '@/hooks/useAuth'
 import { useOnline } from '@/hooks/useOnline'
 import { formatDate } from '@/lib/dates'
-import { isImage, removeDocument, signedUrl, uploadDocument } from '@/lib/documents'
+import { ACCEPTED_TYPES, isImage, removeDocument, signedUrl, uploadDocument } from '@/lib/documents'
 import { friendlyError } from '@/lib/errors'
 import { formatBytes } from '@/lib/format'
 import { supabase } from '@/lib/supabase'
@@ -60,7 +60,7 @@ export function useDocumentPreview() {
 
 /** Files attached to a record (bill, expense, maintenance, asset…). */
 export function Attachments({
-  propertyId,
+  householdId,
   entityType,
   entityId,
   category = 'other',
@@ -68,7 +68,7 @@ export function Attachments({
   accept,
   label = 'Attachments',
 }: {
-  propertyId: string
+  householdId: string
   entityType: string
   entityId: string
   category?: string
@@ -80,21 +80,21 @@ export function Attachments({
   const [uploading, setUploading] = useState(false)
   const [toDelete, setToDelete] = useState<DocumentRow | null>(null)
   const online = useOnline()
-  const { can } = useAuth()
-  const key = ['documents', propertyId, entityType, entityId]
+  const { session } = useAuth()
+  const key = ['documents', householdId, entityType, entityId]
   const docs = useRows<DocumentRow>(key, () =>
     supabase.from('documents').select('*').eq('entity_type', entityType).eq('entity_id', entityId).is('deleted_at', null).order('created_at', { ascending: false }),
   )
   const preview = useDocumentPreview()
   const del = useMut((d: DocumentRow) => removeDocument(d), { invalidate: [key, ['documents']], success: 'File removed' })
-  const allowed = canEdit && can('documents.manage', propertyId)
+  const allowed = canEdit
 
   const onFiles = async (files: FileList | null) => {
     if (!files?.length) return
     setUploading(true)
     try {
       for (const file of Array.from(files)) {
-        await uploadDocument(file, { propertyId, title: file.name.replace(/\.[^.]+$/, ''), category, entityType, entityId })
+        await uploadDocument(file, { householdId, userId: session!.user.id, title: file.name.replace(/\.[^.]+$/, ''), category, entityType, entityId })
       }
       toast.success(files.length > 1 ? `${files.length} files uploaded` : 'File uploaded')
       await docs.refetch()
@@ -114,7 +114,7 @@ export function Attachments({
         </h3>
         {allowed && (
           <>
-            <input ref={inputRef} type="file" multiple hidden accept={accept} onChange={(e) => onFiles(e.target.files)} />
+            <input ref={inputRef} type="file" multiple hidden accept={accept ?? ACCEPTED_TYPES.join(',')} onChange={(e) => onFiles(e.target.files)} />
             <Button size="sm" variant="outline" disabled={uploading || !online} onClick={() => inputRef.current?.click()}>
               {uploading ? <Loader2 className="animate-spin" /> : <Upload />} Upload
             </Button>
@@ -156,7 +156,7 @@ export function Attachments({
         open={Boolean(toDelete)}
         onOpenChange={(o) => !o && setToDelete(null)}
         title="Remove file?"
-        description="The file will be deleted from storage. Its metadata stays in the audit log."
+        description="The file will be deleted. A record that it existed stays in the activity log."
         confirmLabel="Remove"
         destructive
         onConfirm={() => del.mutateAsync(toDelete!)}

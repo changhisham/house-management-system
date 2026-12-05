@@ -1,295 +1,252 @@
-# HomeBase — Technical Architecture
+# HomeBase — Architecture
 
-HomeBase is an invite-only management system for shared houses: rooms, occupants, house bills and how they are split, payments, expenses, schedules, maintenance, inventory, documents, reports and audit.
+HomeBase is a shared-household app for **housemates who rent together**. Everyone is a tenant. It tracks the household's own money (rent contributions, the landlord payment, utility bills, shared purchases, who owes whom), chores, schedules and communication. It is **not** a landlord or property-management product: there are no tenants to screen, no portfolio and no external collection.
 
-## 1. System overview
+---
+
+## 1. System architecture
 
 ```mermaid
 flowchart LR
-  subgraph Client["Browser / iPhone PWA"]
-    UI["React 19 + TypeScript<br/>Tailwind v4 · shadcn/ui · Lucide"]
-    RQ["TanStack Query<br/>(in-memory cache only)"]
-    FIN["lib/finance<br/>allocation · payments · balances<br/>(exact integer cents)"]
-    SW["Service worker<br/>static shell only"]
+  subgraph Client["Browser · iPhone PWA (Vercel static hosting)"]
+    UI["React 19 + TypeScript + Vite<br/>Tailwind v4 · shadcn/ui · Lucide · Recharts"]
+    FORMS["React Hook Form + Zod"]
+    RQ["TanStack Query<br/>memory-only cache"]
+    SPLIT["lib/finance/split.ts<br/>live split preview (integer sen)"]
+    SW["Service worker<br/>app shell only — no API caching"]
   end
   subgraph Supabase
-    AUTH["Supabase Auth<br/>invite-only, PKCE"]
-    PGRST["PostgREST API"]
-    PG[("PostgreSQL 17<br/>RLS on every table<br/>SECURITY DEFINER finance RPCs<br/>append-only ledger · audit triggers")]
-    ST["Storage<br/>private 'documents' bucket"]
-    EF["Edge Function<br/>invite-admin (service role)"]
+    AUTH["Auth<br/>email + password, PKCE"]
+    API["PostgREST"]
+    PG[("PostgreSQL<br/>RLS on every table<br/>SECURITY DEFINER finance RPCs<br/>append-only obligation ledger<br/>audit triggers")]
+    ST["Storage<br/>private 'household-files' bucket<br/>path = household_id/…"]
   end
-  UI --> RQ --> PGRST --> PG
+  UI --> FORMS --> RQ --> API --> PG
   UI --> AUTH
   UI -->|signed URLs| ST
-  UI -->|Owner invites| EF --> AUTH
-  FIN -.live previews.-> UI
-  Vercel["Vercel (static hosting + headers/CSP)"] --- Client
+  SPLIT -. preview only .-> UI
 ```
 
-**Design principles**
-
-| Principle | How it is enforced |
+| Decision | Why |
 |---|---|
-| The server is the authority | All permission checks run in PostgreSQL (RLS + `require_permission()` in every RPC). The UI gates are convenience only. |
-| No floating-point money | `NUMERIC(12,2)` in the DB; integer cents (`BigInt` for proportional maths) in TS; amounts cross the API as decimal strings. |
-| Immutable financial history | Ledger tables have no UPDATE/DELETE grants or policies, and triggers reject mutation even by the table owner. Corrections are reversals and adjustments. |
-| Balances are derived | `v_receivables` / `v_occupant_balances` compute outstanding from ledger rows. No balance column can drift. |
-| Atomic, idempotent finance ops | Each RPC is one transaction, locks the occupant/bill row (`FOR UPDATE`), and accepts an idempotency key. |
-| Full audit trail | A generic trigger writes actor, timestamp, entity, action, before/after JSON, changed fields and reason for every business table. |
-| Multi-property ready | Every business row carries `property_id`; role assignments can be global or per property. The UI ships single-property-first with a switcher. |
+| **Database is the authority** | Every financial write is a `SECURITY DEFINER` RPC that checks membership, validates, locks, and writes in one transaction. Tables have no INSERT/UPDATE/DELETE grants for finance data. The UI's checks are only for convenience. |
+| **No floating-point money** | `NUMERIC(12,2)` in Postgres. Integer sen in TypeScript. Amounts cross the API as decimal strings. |
+| **Append-only ledger** | Obligations, transfers and allocations are never updated or deleted. Corrections are voids (reversal rows) and adjustments. |
+| **Balances are derived** | No stored balance column can drift. Views compute outstanding amounts from ledger rows. |
+| **Household isolation** | Every row carries `household_id`. RLS uses `is_household_member(household_id)`, and storage paths are prefixed by household. |
+| **Invitation links, no service-role key** | The owner creates an invitation, and the app shows a link to share (WhatsApp, email). The invitee signs up and accepts it. The database checks the token hash, expiry and email. No Edge Function or service-role key is needed. |
+| **Offline = read-only** | Writes are blocked while offline, with a visible banner. Financial operations are never queued silently. Nothing financial is written to disk caches. |
 
-## 2. Repository layout
+### Repository layout
 
 ```
 homebase/
-├─ supabase/
-│  ├─ migrations/            0001 schema → 0007 storage (applied in order)
-│  ├─ seeds/demo_seed.sql    DEMO data only (never auto-run)
-│  ├─ seeds/demo_reset.sql   removes demo data only
-│  ├─ functions/invite-admin Edge Function (Deno)
-│  └─ config.toml            local CLI config (sign-up disabled)
+├─ supabase/migrations/      ordered SQL migrations (schema · RLS · RPCs · views · storage)
+├─ supabase/seeds/           demo household with three members (dev only)
 ├─ src/
-│  ├─ lib/                   supabase client, money, dates, validation, export, recurrence, documents, errors, types
-│  ├─ lib/finance/           allocation.ts · eligibility.ts · paymentAllocation.ts · balances.ts (+ unit tests)
-│  ├─ hooks/                 useAuth (session/profile/permissions) · useProperty · useData · useOnline
-│  ├─ components/ui/         shadcn/ui primitives
-│  ├─ components/common/     DataTable · FormDialog · ConfirmDialog · Attachments · states · display
-│  ├─ components/charts/     validated-palette chart primitives (single axis, tooltip, table view)
-│  ├─ components/layout/     AppShell (sidebar / bottom nav), NotificationBell, Logo
-│  └─ features/<module>/     one folder per module (pages, forms, dialogs)
-├─ tests/integration/        PGlite harness + workflow and demo-seed tests
-└─ docs/                     this file, DEPLOYMENT.md
+│  ├─ lib/                   supabase client, money, dates, validation, errors, types
+│  ├─ lib/finance/split.ts   split engine (mirrors SQL compute_splits) + tests
+│  ├─ hooks/                 useAuth, useHousehold, useData (React Query helpers), useOnline
+│  ├─ components/ui|common|charts|layout
+│  └─ features/<module>/     one folder per module
+└─ tests/integration/        every migration on in-process Postgres (PGlite) with RLS on
 ```
 
-## 3. Database ER diagram
+---
 
-Audit columns (`created_at`, `updated_at`, `created_by`) are omitted from the diagram for readability.
+## 2. Screens
+
+| # | Screen | Route | Phase |
+|---|---|---|---|
+| 1 | Sign in · Sign up · Forgot / reset password | `/login` `/signup` `/auth/*` | 1 |
+| 2 | Onboarding: create a household, or wait for an invite | `/welcome` | 1 |
+| 3 | Accept invitation | `/invite/:token` | 1 |
+| 4 | **Dashboard**: my balance, house spend this month, rent status, upcoming bills, recent activity (chores, events and announcements added in later phases) | `/` | 1→6 |
+| 5 | **Members**: profiles, contact info, roles, invitations, remove member (owner only) | `/members` | 1 |
+| 6 | **Rent**: periods, per-member contributions, landlord payments, receipts | `/rent`, `/rent/:id` | 2 |
+| 7 | **Bills & Utilities**: TNB, water, internet, sewerage…; split editor; mark paid; void | `/bills`, `/bills/:id` | 2 |
+| 8 | **Shared Expenses**: groceries, cleaning, repairs…; split editor; receipts | `/expenses`, `/expenses/:id` | 2 |
+| 9 | **Balances & Settle up**: net per member, who owes whom, per-item outstanding, record repayment with allocation, suggestions, transfer history, adjustments | `/balances` | 2 |
+| 10 | **Chores**: board, rotation rules, my chores, history | `/chores` | 3 |
+| 11 | **Calendar**: bills, rent, chores, events, maintenance | `/calendar` | 3 |
+| 12 | **Notice board**: announcements, pins, comments, read status | `/notices` | 4 |
+| 13 | **Remarks**: feedback / complaints / suggestions → convert to chore or maintenance | `/remarks` | 4 |
+| 14 | **Maintenance**: issues, photos, contractor, estimated vs actual cost | `/maintenance` | 4 |
+| 15 | **Inventory** | `/inventory` | 5 |
+| 16 | **Documents** | `/documents` | 5 |
+| 17 | **Reports** | `/reports` | 5 |
+| 18 | **Notifications** | `/notifications` | 6 |
+| 19 | **Settings**: household, currency, categories, rent defaults, notifications, appearance | `/settings` | 1→6 |
+
+Navigation: a sidebar on desktop and a bottom bar on mobile (Home · Bills · Balances · Chores · More).
+
+---
+
+## 3. ER diagram
 
 ```mermaid
 erDiagram
-  profiles ||--o{ role_assignments : has
-  roles ||--o{ role_assignments : grants
-  roles ||--o{ role_permissions : includes
-  permissions ||--o{ role_permissions : in
-  properties ||--o{ role_assignments : "scopes (nullable = all)"
+  auth_users ||--|| profiles : "1:1"
+  households ||--|{ household_members : has
+  profiles ||--o{ household_members : "is"
+  households ||--o{ household_invitations : issues
+  households ||--|| household_settings : has
 
-  properties ||--o{ rooms : contains
-  properties ||--o{ occupants : houses
-  occupants ||--o{ occupancies : has
-  rooms ||--o{ occupancies : hosts
-  occupancies ||--o{ occupant_contribution_rules : "custom arrangement"
-  bill_categories ||--o{ occupant_contribution_rules : "per category"
+  households ||--o{ rent_periods : has
+  rent_periods ||--|{ rent_contributions : "snapshot per member"
+  rent_periods ||--o{ rent_payments : "paid to landlord"
 
-  properties ||--o{ bills : incurs
-  bill_categories ||--o{ bills : classifies
-  recurring_bill_rules ||--o{ bills : "generates (unique per period)"
-  allocation_templates ||--o{ recurring_bill_rules : default
-  bills ||--o{ bill_allocations : "≤1 draft, ≤1 finalized"
-  allocation_templates ||--o{ bill_allocations : used
-  bill_allocations ||--o{ bill_allocation_lines : splits
-  occupants ||--o{ bill_allocation_lines : charged
-  occupancies ||--o{ bill_allocation_lines : "eligible via"
+  households ||--o{ bill_categories : defines
+  households ||--o{ bills : has
+  bills ||--|{ bill_splits : "share per member"
 
-  occupants ||--o{ financial_adjustments : "charges / waivers"
-  bill_allocation_lines ||--o{ financial_adjustments : adjusts
-  occupants ||--o{ payments : pays
-  payment_methods ||--o{ payments : via
-  payments ||--o| payments : "reversal of"
-  payments ||--o{ payment_allocations : applies
-  bill_allocation_lines ||--o{ payment_allocations : settles
-  financial_adjustments ||--o{ payment_allocations : settles
-  occupants ||--o{ credit_balances : "credit ledger"
-  payments ||--o{ credit_balances : "overpayment / refund"
+  households ||--o{ expense_categories : defines
+  households ||--o{ shared_expenses : has
+  shared_expenses ||--|{ expense_splits : "share per member"
 
-  properties ||--o{ expenses : spends
-  expense_categories ||--o{ expenses : classifies
-  maintenance_requests ||--o{ expenses : "actual cost"
-  contractors ||--o{ maintenance_requests : performs
-  rooms ||--o{ maintenance_requests : location
-  assets ||--o{ maintenance_requests : concerns
-  maintenance_requests ||--o{ maintenance_updates : "progress (append-only)"
-  rooms ||--o{ assets : located
-  assets ||--o{ asset_maintenance : "service history"
-  expenses ||--o| asset_maintenance : cost
+  bill_splits ||--o| obligations : creates
+  expense_splits ||--o| obligations : creates
+  rent_contributions ||--o| obligations : creates
+  rent_payments ||--o| obligations : "fronted by non-collector"
+  financial_adjustments ||--|| obligations : creates
 
-  properties ||--o{ house_events : schedules
-  house_events ||--o{ event_reminders : reminds
-  properties ||--o{ tasks : has
-  profiles ||--o{ tasks : assigned
-  properties ||--o{ documents : stores
-  profiles ||--o{ notifications : receives
-  profiles ||--o{ notification_preferences : configures
-  properties ||--o{ system_settings : "overrides (nullable = global)"
-  audit_logs }o--|| properties : "about (nullable)"
+  household_members ||--o{ obligations : "debtor / creditor"
+  money_transfers ||--|{ transfer_allocations : "split across"
+  obligations ||--o{ transfer_allocations : "settled by"
+  household_members ||--o{ money_transfers : "from / to"
 
-  bills {
-    uuid id PK
-    numeric amount "NUMERIC(12,2)"
-    date period_start
-    date period_end
-    date due_date
-    text status "draft|open|void"
-    bool is_estimate
-    text provider_payment_status
-  }
-  bill_allocation_lines {
-    uuid id PK
-    uuid allocation_id FK
-    uuid occupant_id FK
-    uuid occupancy_id FK
-    int eligible_days
-    numeric amount
-  }
-  payments {
-    uuid id PK
-    text kind "payment|reversal|refund"
-    numeric amount "signed"
-    uuid reverses_payment_id "unique"
-    text receipt_number "unique"
-    text idempotency_key "unique"
-  }
-  payment_allocations {
-    uuid id PK
-    uuid payment_id FK
-    uuid allocation_line_id FK
-    uuid adjustment_id FK
-    numeric amount "signed"
-  }
-  credit_balances {
-    uuid id PK
-    text entry_type "overpayment|applied|refund|reversal"
-    numeric amount "signed"
-  }
-  audit_logs {
-    uuid id PK
-    uuid actor_id
-    text entity_type
-    text action
-    jsonb before_data
-    jsonb after_data
-    text reason
-  }
+  households ||--o{ chores : has
+  chores ||--o{ chore_assignments : "per occurrence"
+  chore_assignments ||--o| chore_completions : "done"
+  households ||--o{ chore_rotation_rules : has
+  chore_rotation_rules ||--o{ chores : generates
+
+  households ||--o{ house_events : has
+  house_events ||--o{ event_reminders : has
+  households ||--o{ announcements : has
+  households ||--o{ remarks : has
+  households ||--o{ comments : "polymorphic target"
+  households ||--o{ maintenance_issues : has
+  maintenance_issues ||--o{ maintenance_updates : has
+  households ||--o{ inventory : has
+  households ||--o{ documents : has
+  households ||--o{ notifications : has
+  households ||--o{ activity_logs : has
 ```
 
-### Migrations
+---
 
-| File | Contents |
-|---|---|
-| `0001_core_schema` | All 36 tables, constraints, indexes. UUID PKs, `NUMERIC(12,2)` money, `TIMESTAMPTZ`, `UNIQUE NULLS NOT DISTINCT` scoping, check constraints (sign rules, date order, enum values). |
-| `0002_security` | Roles, permissions and the default matrix; `has_permission()`, `has_global_permission()`, `require_permission()`, `my_permissions()`; RLS policies on every table; grants (anon gets nothing; ledger DML revoked from `authenticated`). |
-| `0003_triggers_audit` | `updated_at`/`created_by` triggers, generic audit trigger, immutability guards (ledger, finalized allocations, locked bill fields, expense void-only), occupancy overlap/capacity/history guards, profile creation from `auth.users`, owner protections. |
-| `0004_finance_functions` | `save_allocation_draft`, `delete_allocation_draft`, `finalize_bill_allocation`, `create_adjustment`, `record_payment`, `reverse_payment`, `apply_credit`, `refund_credit`, `void_bill`, outstanding helpers. |
-| `0005_views_reports` | `v_receivables`, `v_occupant_balances`, `v_bill_summary`, `v_room_occupancy`, `v_maintenance_summary`, `v_payment_summary`; `report_monthly_financials`, `report_cost_breakdown`, `report_occupancy` (all `security_invoker`). |
-| `0006_operations` | Production reference data (categories, payment methods, settings), `generate_recurring_bills`, `move_in_occupant`, `move_out_occupant`, `complete_task`, `set_maintenance_status`, `refresh_notifications`, `activate_my_profile`, `bootstrap_owner`, function grants. |
-| `0007_storage` | Private `documents` bucket (25 MB, MIME allow-list) and storage policies keyed on the property id in the object path. |
+## 4. Database schema
 
-## 4. Financial model
+Every table has a `uuid` PK (`gen_random_uuid()`), `household_id` FK (except `profiles`), `created_at`, `updated_at` (trigger), and `created_by` where a person authors the row. Money columns are `numeric(12,2)` with `CHECK (amount > 0)` unless noted.
 
-### Three separate money concepts
+### Foundation (Phase 1)
 
-| Concept | Source | Never mixed with |
+| Table | Key columns | Notes |
 |---|---|---|
-| **House costs** | `bills` (non-void) + `expenses` (recorded) | Collections |
-| **Allocated** | finalized `bill_allocation_lines` (+ line adjustments); **owner share** = `owner_remainder` | Expenses (only bills are allocated) |
-| **Collected** | `payments` of kind payment + reversal (net); refunds reported separately | Income/cost totals |
+| `profiles` | id = auth.users.id, full_name, display_name, phone, avatar_path | Created by trigger on sign-up |
+| `households` | name, address, currency `'MYR'`, owner_id | Only the owner can delete |
+| `household_members` | household_id, user_id, role `owner/member`, status `active/left`, default_rent_contribution, sort_order, joined_at, left_at | `unique(household_id,user_id)`. A partial unique index allows only one active owner |
+| `household_invitations` | email, role, token_hash, expires_at, invited_by, accepted_at, accepted_by, revoked_at | Only the SHA-256 of the token is stored |
+| `household_settings` | household_id PK, rent_due_day, default_split_method, reminder_days_before, week_starts_on, notification prefs (jsonb) | |
+| `activity_logs` | actor_id, entity_type, entity_id, action, summary, before, after | Written by trigger. Read-only for members |
 
-Maintenance "actual cost" is the sum of linked expenses, and asset service records link to an expense rather than holding their own cost, so nothing is counted twice.
+### Finance (Phase 2)
 
-### Receivable lifecycle
-
-```mermaid
-stateDiagram-v2
-  [*] --> DraftBill: add bill / recurring rule
-  DraftBill --> DraftAllocation: save_allocation_draft
-  DraftAllocation --> DraftAllocation: edit / template / custom amounts
-  DraftAllocation --> Finalized: finalize_bill_allocation (validated, locked)
-  Finalized --> Finalized: create_adjustment (charge · waiver · credit note · correction)
-  Finalized --> PartlyPaid: record_payment / apply_credit
-  PartlyPaid --> Paid: outstanding = 0
-  Paid --> PartlyPaid: reverse_payment (negative mirror rows)
-```
-
-**Outstanding** on a bill line = `amount + Σ adjustments − Σ payment_allocations + Σ credit applied (negative)`. A standalone charge works the same way.
-
-### Allocation engine (`src/lib/finance/allocation.ts`)
-
-* **Eligibility:** an occupancy is eligible when `[start_date, end_date] ∩ [period_start, period_end] ≠ ∅` (inclusive). If an occupant moved rooms mid-period, their days are summed.
-* **Methods:** `equal` (by share weight), `percentage`, `fixed` (custom amounts). Manual overrides turn into a custom-amount allocation.
-* **Proration:** `none`, or `daily` (share × eligible days ÷ period days).
-* **Vacancy policy (prorated equal split):** `redistribute` (occupants share the whole bill) or `owner_absorbs` (occupants pay only for their days; the rest becomes an explicit owner remainder).
-* **Exactness:** BigInt rationals plus largest-remainder rounding, so the lines always add up to the cent. Differences are shown before finalizing; any gap must be resolved or explicitly assigned to the owner/house.
-* **Defaults:** taken from occupant contribution arrangements (exempt / weight / percentage / fixed per category), and can be overridden by allocation templates (per-room values).
-* **Server validation on finalize:** Σlines + owner remainder = bill amount, every charged occupant was resident, the bill is not an estimate and not void. Finalizing is idempotent.
-
-### Payments
-
-* Payment allocations must be > 0 and ≤ outstanding (checked under a row lock), and their total must be ≤ the payment.
-* Any unallocated remainder requires `p_excess_to_credit = true`, which writes an `overpayment` credit entry. Credit can later be applied (`apply_credit`) or refunded (`refund_credit`, which writes a negative `refund` payment).
-* `reverse_payment` writes a negative `reversal` payment and negative allocation rows. It is refused if credit created by the payment has already been used.
-* Idempotency keys (generated once per dialog session) make double-submits no-ops.
-
-## 5. Security model
-
-* **Authentication:** Supabase Auth with email + password and the PKCE flow. Public sign-up is disabled. The Owner invites administrators through the `invite-admin` Edge Function, which checks `has_global_permission('admins.manage')` and that only Owners grant Owner. It holds the service-role key server-side and writes the role assignment with the caller's JWT, so the audit log records the real actor.
-* **Authorization:** five roles (Owner, Administrator, Finance Admin, Maintenance Admin, Viewer) over 28 granular permissions. The matrix is editable by Owners in the UI, except the Owner role itself. Assignments can be global or scoped to one property.
-* **RLS everywhere:** property-scoped `<module>.view` / `<module>.manage` policies. Ledger tables are read-only through RLS, with DML revoked at the grant level. Notifications and preferences are owner-only. Audit logs are readable with `audit.view`.
-* **Guards:** the last Owner cannot be removed or disabled, users cannot change their own status or email, and role changes are audited.
-* **Files:** private bucket, path-based policies (`{property_id}/...`), short-lived signed URLs (60 s), MIME and size validation on both client and server. Metadata deletes are soft (`deleted_at`).
-* **Sensitive data:** occupant IC/passport numbers are excluded from audit snapshots.
-* **Errors:** `friendlyError()` shows only messages deliberately raised by HomeBase functions (validation/permission/immutability); everything else becomes a generic message.
-* **Transport/headers:** HSTS, CSP, frame-deny, nosniff and a referrer policy via `vercel.json`. No secrets in the frontend (only `VITE_SUPABASE_URL` and the anon key).
-
-## 6. PWA & offline
-
-* `vite-plugin-pwa` (generateSW). It precaches only the static shell (HTML/JS/CSS/icons); heavy export libraries are excluded.
-* Supabase REST/Auth/Storage requests are **NetworkOnly**, so no financial or personal data is written to Cache Storage. React Query keeps data in memory only (`gcTime` 10 min, never persisted).
-* Offline: the shell opens, already-loaded screens stay visible, an Online/Offline indicator appears, and **all writes are blocked** (`useMut` refuses while offline), so financial operations are never queued or replayed blindly.
-* Update flow: a "new version available → Reload" prompt (`registerType: 'prompt'`).
-* iOS: apple-touch-icon, `apple-mobile-web-app-*` meta, `viewport-fit=cover` with safe-area padding, bottom navigation with 64 px touch targets.
-
-## 7. Route structure
-
-| Route | Screen | Permission |
+| Table | Key columns | Notes |
 |---|---|---|
-| `/login` | Sign in | public |
-| `/auth/reset` | Request password reset | public |
-| `/auth/update-password` | Set new password (recovery link) | session from link |
-| `/auth/accept-invite` | Invited admin sets name + password, activates profile | session from link |
-| `/` | Dashboard | `dashboard.view` |
-| `/properties` | Property details, rooms table | `properties.view` |
-| `/rooms/:id` | Room details, occupancy history, assets, repairs | `properties.view` |
-| `/occupants`, `/occupants/:id` | List with balances; detail (ledger, payments, occupancies, contribution arrangements, profile, documents) | `occupants.view` (+ `payments.view` for money) |
-| `/bills`, `/bills/:id` | Bills; detail with allocation editor / finalized view, attachments | `bills.view` |
-| `/bills/recurring` | Recurring bill rules | `bills.view` |
-| `/payments`, `/payments/:id` | Payment ledger; printable receipt, reversal | `payments.view` |
-| `/expenses` | Expenses with receipts | `expenses.view` |
-| `/calendar` | Month / week / day / agenda | `calendar.view` |
-| `/tasks` | Tasks & chores | `tasks.view` |
-| `/maintenance`, `/maintenance/:id` | Requests + contractors; detail with progress, photos, costs | `maintenance.view` |
-| `/inventory`, `/inventory/:id` | Assets; detail with service history | `inventory.view` |
-| `/documents` | Document library | `documents.view` |
-| `/reports` | 7 reports, PDF/Excel/CSV export | `reports.view` / `reports.export` |
-| `/notifications` | Inbox + preferences | any admin |
-| `/admins` | People, invites, role/permission matrix | `admins.manage` (global) |
-| `/activity` | Audit log with before/after diff | `audit.view` |
-| `/settings` | Property setup, categories, payment methods, templates, appearance, backup, system | `settings.manage` (appearance: all) |
+| `bill_categories` / `expense_categories` | name, icon, color, is_archived | Seeded per household (TNB, Water, Internet, Sewerage (IWK), Gas, Other / Groceries, Cleaning, Drinking water, Equipment, Repairs, Other) |
+| `rent_periods` | period_month (1st of month), total_rent, due_date, collector_member_id, status, notes, voided_at | `unique(household_id, period_month)` among non-void rows |
+| `rent_contributions` | rent_period_id, member_id, amount (≥0) | **Snapshot** at creation. Must sum to total_rent. Immutable |
+| `rent_payments` | rent_period_id, paid_by_member_id, amount, paid_on, method, reference, voided_at | Actual money to the landlord. The sum of active payments cannot exceed total_rent |
+| `bills` | category_id, provider, title, amount, billing_start/end, due_date, split_method, paid_by_member_id, paid_on, status `unpaid/paid/void` | Splits can be edited while unpaid. They lock once paid |
+| `bill_splits` | bill_id, member_id, share_amount (≥0), percent_bp, custom_input | Must sum to the bill amount |
+| `shared_expenses` | category_id, description, amount, spent_on, paid_by_member_id, split_method, status `recorded/void` | Obligations are created on insert |
+| `expense_splits` | expense_id, member_id, share_amount, percent_bp | Must sum to the amount |
+| `obligations` | source_type `bill/expense/rent/rent_fronted/adjustment`, source_id, split_id, debtor_member_id, creditor_member_id, amount, due_date, reversed_at, reversal_reason | **The ledger.** Has `CHECK debtor ≠ creditor`. Its only allowed update is setting `reversed_*` once, which only RPCs can do |
+| `money_transfers` | from_member_id, to_member_id, amount, transferred_on, method, reference, note, idempotency_key, reversed_at | Reimbursements. `unique(household_id, idempotency_key)` |
+| `transfer_allocations` | transfer_id, obligation_id, amount, kind `allocate/release` | Append-only. A `release` row (negative amount) frees an allocation when its obligation is voided |
+| `financial_adjustments` | debtor_member_id, creditor_member_id, amount, reason, obligation_id, reversed_at | A manual correction. It creates one obligation |
 
-## 8. Implementation phases (status)
+### Later phases (schema sketched now, built in the phase)
 
-| Phase | Scope | Status |
+`chores` (title, category, priority, due, recurrence, status, assigned_member_id, rotation_rule_id) · `chore_rotation_rules` (frequency weekly/monthly, member order[], cursor, anchor_date) · `chore_assignments` (occurrence_date, member_id, source `rotation/manual`, reassigned_from) · `chore_completions` (completed_by, completed_at, photo_path, note) · `house_events` · `event_reminders` · `announcements` (pinned, read receipts via `announcement_reads`) · `remarks` (type, status, resolution, converted_to_type/id) · `comments` (target_type, target_id, parent_id) · `maintenance_issues` · `maintenance_updates` · `inventory` · `documents` · `notifications`.
+
+**Chore rotation integrity:** the rotation's sequence position (`cursor`) advances only when a *rotation-sourced* occurrence is generated. A manual reassignment changes `chore_assignments.member_id` and records `reassigned_from`, but never touches the cursor. The next rotation turn therefore goes to whoever was next anyway.
+
+---
+
+## 5. Financial transaction model
+
+### Concepts (kept strictly separate)
+
+| Concept | Table | Counts as household spending? | Changes who-owes-whom? |
+|---|---|---|---|
+| **Expense / bill**: what the house consumed | `bills`, `shared_expenses`, `rent_periods.total_rent` | **Yes** | — |
+| **Original payment**: who paid the outside party | `bills.paid_by`, `shared_expenses.paid_by`, `rent_payments` | — | Creates obligations |
+| **Individual obligation**: member A owes member B | `obligations` | No | **Yes**, +debt |
+| **Reimbursement**: A transfers money to B | `money_transfers` + `transfer_allocations` | **Never** | **Yes**, −debt |
+| **Adjustment**: a manual correction with a reason | `financial_adjustments` → `obligations` | No | Yes |
+
+### How obligations arise
+
+* **Bill or expense paid by P**, split into shares s₁…sₙ: for every member m ≠ P with sₘ > 0, the system creates an obligation **m → P, amount sₘ**. P's own share is covered by their own payment and creates no row.
+* **Rent period**: each member's contribution is snapshotted. The period has a **collector** (the housemate who pays the landlord). Every non-collector creates an obligation **member → collector, amount = contribution**.
+* **Landlord payment**: recorded in `rent_payments`. When the collector pays, no obligation is created: the collector has paid what the others owe them for. When a non-collector Y pays the landlord directly, an obligation **collector → Y** is created (`rent_fronted`). The pair's net is then correct, because Y's contribution and the fronted amount cancel.
+* A rent period is **Settled** only when (a) the landlord payments total `total_rent` **and** (b) every contribution obligation is fully allocated. Statuses: `open → collecting → collected → landlord_paid → settled` (computed in `v_rent_period_status`).
+
+### Reimbursement and allocation
+
+`record_transfer(from, to, amount, allocations?)` runs as one transaction:
+
+1. It locks the debtor–creditor pair (an advisory lock on the pair), so two concurrent payments cannot both settle the same debt.
+2. It rejects the transfer if `amount > outstanding(from → to)`, which **prevents overpayment**.
+3. With explicit allocations, each allocation must be ≤ that obligation's outstanding amount, and they must sum to `amount`. Without them, it allocates oldest-first (FIFO by due date).
+4. It writes `money_transfers` + `transfer_allocations`. A repeated `idempotency_key` returns the original transfer, which **prevents duplicate settlement** from a double tap.
+
+`outstanding(obligation) = amount − Σ allocations(kind allocate) − Σ releases` (releases are negative), and it is 0 if reversed.
+
+### Balances
+
+* **Pairwise net** (A owes B): `Σ oblig(A→B) − Σ transfers(A→B) − Σ oblig(B→A) + Σ transfers(B→A)` over non-reversed rows.
+* **Member net**: `Σ owed to me − Σ I owe`. Across the household it always sums to 0, and this is tested.
+* **Settle-up suggestions** (optional): greedy matching of the largest debtor with the largest creditor over member nets. This needs at most n−1 transfers. Following a suggestion records an ordinary transfer, auto-allocated FIFO.
+* **Explanations**: every balance card opens a breakdown that lists each obligation with its source (bill, expense or rent), amount, allocated amount and outstanding amount. For the pair, it also shows transfers. The user can see how the number was reached.
+
+### Corrections
+
+* **Void a bill / expense / rent period / rent payment**: sets `voided_at` on the source and `reversed_at` on its obligations. Any allocations against those obligations get a `release` row. That money becomes **unallocated credit** on the transfer, shown under Balances with an **Apply** action. History is never deleted.
+* **Reverse a transfer**: marks it reversed and releases its allocations, so the debts reopen.
+* **Adjustment**: a new obligation in either direction, with a mandatory reason.
+* Everything writes an `activity_logs` row (actor, action, before/after).
+
+### Splits (identical in SQL and TS, cross-tested)
+
+| Method | Input | Rounding |
 |---|---|---|
-| 1. Foundation | Vite/TS/Tailwind/shadcn, design tokens (dark navy + teal, light theme), auth flows, guards, app shell, DataTable/FormDialog/states | ✅ |
-| 2. Property, rooms, occupants | CRUD, live occupancy, move-in/out RPCs, history, contribution arrangements | ✅ |
-| 3. Bills & allocation engine | Categories, recurring rules (idempotent), allocation editor, templates, draft/finalize, adjustments | ✅ |
-| 4. Payments & expenses | Payments with allocation, credit, refunds, reversals, receipts; expenses (void-only), maintenance links | ✅ |
-| 5. Calendar, tasks, maintenance | Recurring events + reminders, recurring tasks, maintenance progress/photos/costs, contractors | ✅ |
-| 6. Inventory & documents | Assets, warranty, service history; private storage, preview, metadata, expiry | ✅ |
-| 7. Analytics, notifications, audit | Dashboard, reports + exports, in-app notifications with preferences, activity log | ✅ |
-| 8. PWA, tests, deployment | Manifest/icons/SW, unit + integration tests, docs, Vercel config | ✅ |
+| Equal | participant set | `floor(total/n)` each. The leftover sen go one at a time to participants in member order |
+| Percentage | basis points per participant, Σ = 10000 | Largest-remainder method, so the shares sum exactly to the total |
+| Custom | amount per participant | Must sum exactly to the total. Otherwise it is rejected |
 
-### Known limitations / next steps
+---
 
-* Notifications are generated when an admin opens the app (and every 10 minutes while it is open), deduplicated per admin. To have them created even when nobody has the app open, schedule `refresh_notifications` with `pg_cron` per admin, or add email/push delivery (deliberately out of scope for v1).
-* Tables filter, sort and paginate client-side. That is appropriate at shared-house scale; move to server-side ranges if a property exceeds tens of thousands of rows.
-* Integration tests run on PGlite with stubs for Supabase's `auth` and `storage` schemas. Storage policies and the Edge Function should be smoke-tested against a real Supabase project before production use (see DEPLOYMENT.md checklist).
+## 6. Security
+
+* Supabase Auth (email + password, PKCE). A profile is created on sign-up. Without a household, the user sees only onboarding.
+* RLS is enabled on **every** table. Read access is `is_household_member(household_id)`. Finance tables have no write grants: all writes go through RPCs that call `require_member()` / `require_owner()`.
+* Only the owner can: invite or revoke, remove members, change roles, transfer ownership, and delete the household. The owner cannot leave without transferring ownership first.
+* Storage: a private bucket. Object paths start with `household_id/`. Policies check membership, and files are served with 60-second signed URLs.
+* There is no service-role key anywhere in the frontend. The CSP and security headers are set in `vercel.json`.
+
+---
+
+## 7. Roadmap
+
+| Phase | Scope | Exit criteria |
+|---|---|---|
+| **1** | Foundation, auth, household creation, invitations, members, design system, dashboard shell, settings | Sign up → create household → invite → second user accepts. Isolation tests pass |
+| **2** | Rent, bills, split engine, shared expenses, reimbursements, settlement, adjustments, finance tests | All split/rent/reimbursement/balance/RLS tests pass. UI flows work end-to-end on the live DB |
+| 3 | Chores + rotation, manual assignment, calendar, reminders | Rotation integrity tests |
+| 4 | Notice board, remarks (convert → chore/maintenance), maintenance | |
+| 5 | Inventory, documents, reports & charts | Reports never count transfers as spending |
+| 6 | Notifications (in-app + Web Push), PWA polish, security review, E2E, Vercel deploy | |

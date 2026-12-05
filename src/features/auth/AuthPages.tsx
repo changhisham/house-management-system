@@ -1,9 +1,9 @@
 import { useState, type ReactNode } from 'react'
-import { Link, Navigate, useNavigate } from 'react-router-dom'
+import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
-import { Loader2, Lock, Mail, ShieldCheck } from 'lucide-react'
+import { Loader2, Lock, Mail, MailCheck, UserRound } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
@@ -14,7 +14,7 @@ import { useAuth } from '@/hooks/useAuth'
 import { friendlyError } from '@/lib/errors'
 import { supabase } from '@/lib/supabase'
 
-function AuthLayout({ title, subtitle, children }: { title: string; subtitle?: string; children: ReactNode }) {
+export function AuthLayout({ title, subtitle, children, footer }: { title: string; subtitle?: ReactNode; children: ReactNode; footer?: ReactNode }) {
   return (
     <div className="bg-grid relative flex min-h-dvh items-center justify-center px-4 py-10">
       <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_top,color-mix(in_oklch,var(--primary)_18%,transparent),transparent_60%)]" />
@@ -22,12 +22,10 @@ function AuthLayout({ title, subtitle, children }: { title: string; subtitle?: s
         <Logo className="mb-8 justify-center" />
         <Card className="glow-teal gap-0 p-6">
           <h1 className="text-lg font-semibold">{title}</h1>
-          {subtitle && <p className="mt-1 text-sm text-muted-foreground">{subtitle}</p>}
+          {subtitle && <div className="mt-1 text-sm text-muted-foreground">{subtitle}</div>}
           <div className="mt-5">{children}</div>
         </Card>
-        <p className="mt-6 flex items-center justify-center gap-1.5 text-center text-xs text-muted-foreground">
-          <ShieldCheck className="size-3.5" /> Access is by administrator invitation only.
-        </p>
+        {footer && <div className="mt-6 text-center text-sm text-muted-foreground">{footer}</div>}
       </div>
     </div>
   )
@@ -37,6 +35,26 @@ function FieldError({ msg }: { msg?: string }) {
   return msg ? <p className="text-xs text-destructive">{msg}</p> : null
 }
 
+function IconInput({ icon: Icon, id, ...props }: { icon: typeof Mail; id: string } & React.ComponentProps<typeof Input>) {
+  return (
+    <div className="relative">
+      <Icon className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+      <Input id={id} className="h-10 pl-8" {...props} />
+    </div>
+  )
+}
+
+/** Only allow in-app return paths, never an external URL. */
+function safeNext(next: string | null): string {
+  return next && next.startsWith('/') && !next.startsWith('//') ? next : '/'
+}
+
+const passwordRules = z
+  .string()
+  .min(10, 'Use at least 10 characters')
+  .regex(/[A-Za-z]/, 'Include a letter')
+  .regex(/\d/, 'Include a number')
+
 const loginSchema = z.object({
   email: z.string().trim().email('Enter a valid email'),
   password: z.string().min(1, 'Password is required'),
@@ -45,30 +63,40 @@ const loginSchema = z.object({
 export function LoginPage() {
   const { session, loading } = useAuth()
   const navigate = useNavigate()
-  const form = useForm<z.infer<typeof loginSchema>>({ resolver: zodResolver(loginSchema), defaultValues: { email: '', password: '' } })
+  const [params] = useSearchParams()
+  const next = safeNext(params.get('next'))
+  const form = useForm<z.infer<typeof loginSchema>>({ resolver: zodResolver(loginSchema), defaultValues: { email: params.get('email') ?? '', password: '' } })
   const [error, setError] = useState<string | null>(null)
 
-  if (!loading && session) return <Navigate to="/" replace />
+  if (!loading && session) return <Navigate to={next} replace />
 
   const submit = form.handleSubmit(async (v) => {
     setError(null)
     const { error } = await supabase.auth.signInWithPassword({ email: v.email, password: v.password })
     if (error) {
-      setError(error.message === 'Invalid login credentials' ? 'Incorrect email or password.' : friendlyError(error))
+      setError(friendlyError(error))
       return
     }
-    navigate('/', { replace: true })
+    navigate(next, { replace: true })
   })
 
   return (
-    <AuthLayout title="Sign in" subtitle="Manage your shared house in one place.">
+    <AuthLayout
+      title="Welcome back"
+      subtitle="Sign in to your shared house."
+      footer={
+        <>
+          New here?{' '}
+          <Link to={`/signup${params.toString() ? `?${params}` : ''}`} className="font-medium text-primary hover:underline">
+            Create an account
+          </Link>
+        </>
+      }
+    >
       <form onSubmit={submit} className="space-y-4" noValidate>
         <div className="space-y-1.5">
           <Label htmlFor="email">Email</Label>
-          <div className="relative">
-            <Mail className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-            <Input id="email" type="email" autoComplete="email" className="h-10 pl-8" {...form.register('email')} />
-          </div>
+          <IconInput icon={Mail} id="email" type="email" autoComplete="email" {...form.register('email')} />
           <FieldError msg={form.formState.errors.email?.message} />
         </div>
         <div className="space-y-1.5">
@@ -78,10 +106,7 @@ export function LoginPage() {
               Forgot password?
             </Link>
           </div>
-          <div className="relative">
-            <Lock className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-            <Input id="password" type="password" autoComplete="current-password" className="h-10 pl-8" {...form.register('password')} />
-          </div>
+          <IconInput icon={Lock} id="password" type="password" autoComplete="current-password" {...form.register('password')} />
           <FieldError msg={form.formState.errors.password?.message} />
         </div>
         {error && (
@@ -97,19 +122,112 @@ export function LoginPage() {
   )
 }
 
+const signupSchema = z
+  .object({
+    full_name: z.string().trim().min(1, 'Your name is required').max(120),
+    email: z.string().trim().email('Enter a valid email'),
+    password: passwordRules,
+    confirm: z.string(),
+  })
+  .refine((v) => v.password === v.confirm, { message: 'Passwords do not match', path: ['confirm'] })
+
+export function SignupPage() {
+  const { session, loading } = useAuth()
+  const navigate = useNavigate()
+  const [params] = useSearchParams()
+  const next = safeNext(params.get('next'))
+  const [sentTo, setSentTo] = useState<string | null>(null)
+  const form = useForm<z.infer<typeof signupSchema>>({
+    resolver: zodResolver(signupSchema),
+    defaultValues: { full_name: '', email: params.get('email') ?? '', password: '', confirm: '' },
+  })
+
+  if (!loading && session) return <Navigate to={next} replace />
+
+  if (sentTo) {
+    return (
+      <AuthLayout title="Check your email" subtitle={<>We sent a confirmation link to <strong className="text-foreground">{sentTo}</strong>.</>}>
+        <div className="flex items-start gap-3 rounded-lg border bg-muted/40 p-3 text-sm">
+          <MailCheck className="mt-0.5 size-5 shrink-0 text-primary" />
+          <p>Open the link on this device to finish setting up. {next !== '/' && 'You’ll come straight back to your invitation.'}</p>
+        </div>
+        <Button asChild variant="outline" className="mt-4 w-full">
+          <Link to={`/login?${params}`}>Back to sign in</Link>
+        </Button>
+      </AuthLayout>
+    )
+  }
+
+  const submit = form.handleSubmit(async (v) => {
+    const { data, error } = await supabase.auth.signUp({
+      email: v.email,
+      password: v.password,
+      options: { data: { full_name: v.full_name }, emailRedirectTo: `${window.location.origin}${next}` },
+    })
+    if (error) {
+      toast.error(friendlyError(error))
+      return
+    }
+    if (data.session) navigate(next, { replace: true })
+    else setSentTo(v.email)
+  })
+
+  return (
+    <AuthLayout
+      title="Create your account"
+      subtitle="One account per housemate. You’ll join or create your house next."
+      footer={
+        <>
+          Already have an account?{' '}
+          <Link to={`/login${params.toString() ? `?${params}` : ''}`} className="font-medium text-primary hover:underline">
+            Sign in
+          </Link>
+        </>
+      }
+    >
+      <form onSubmit={submit} className="space-y-4" noValidate>
+        <div className="space-y-1.5">
+          <Label htmlFor="full_name">Your name</Label>
+          <IconInput icon={UserRound} id="full_name" autoComplete="name" {...form.register('full_name')} />
+          <FieldError msg={form.formState.errors.full_name?.message} />
+        </div>
+        <div className="space-y-1.5">
+          <Label htmlFor="email">Email</Label>
+          <IconInput icon={Mail} id="email" type="email" autoComplete="email" {...form.register('email')} />
+          <FieldError msg={form.formState.errors.email?.message} />
+        </div>
+        <div className="space-y-1.5">
+          <Label htmlFor="password">Password</Label>
+          <IconInput icon={Lock} id="password" type="password" autoComplete="new-password" {...form.register('password')} />
+          <FieldError msg={form.formState.errors.password?.message ?? undefined} />
+          {!form.formState.errors.password && <p className="text-xs text-muted-foreground">At least 10 characters, with a letter and a number.</p>}
+        </div>
+        <div className="space-y-1.5">
+          <Label htmlFor="confirm">Confirm password</Label>
+          <IconInput icon={Lock} id="confirm" type="password" autoComplete="new-password" {...form.register('confirm')} />
+          <FieldError msg={form.formState.errors.confirm?.message} />
+        </div>
+        <Button type="submit" className="h-10 w-full" disabled={form.formState.isSubmitting}>
+          {form.formState.isSubmitting && <Loader2 className="animate-spin" />} Create account
+        </Button>
+      </form>
+    </AuthLayout>
+  )
+}
+
 export function ResetRequestPage() {
   const [sent, setSent] = useState(false)
   const form = useForm<{ email: string }>({ resolver: zodResolver(z.object({ email: z.string().trim().email('Enter a valid email') })), defaultValues: { email: '' } })
   const submit = form.handleSubmit(async ({ email }) => {
-    // Always show the same message to avoid revealing which emails exist.
+    // Same message either way, so the page never reveals which emails have accounts.
     await supabase.auth.resetPasswordForEmail(email, { redirectTo: `${window.location.origin}/auth/update-password` })
     setSent(true)
   })
   return (
-    <AuthLayout title="Reset password" subtitle="We’ll email you a secure link to choose a new password.">
+    <AuthLayout title="Reset password" subtitle="We’ll email you a link to choose a new password.">
       {sent ? (
         <div className="space-y-4 text-sm">
-          <p>If an administrator account exists for that address, a reset link is on its way. The link expires after a short time.</p>
+          <p>If an account exists for that address, a reset link is on its way. It expires after a short time.</p>
           <Button asChild variant="outline" className="w-full">
             <Link to="/login">Back to sign in</Link>
           </Button>
@@ -118,7 +236,7 @@ export function ResetRequestPage() {
         <form onSubmit={submit} className="space-y-4" noValidate>
           <div className="space-y-1.5">
             <Label htmlFor="email">Email</Label>
-            <Input id="email" type="email" autoComplete="email" className="h-10" {...form.register('email')} />
+            <IconInput icon={Mail} id="email" type="email" autoComplete="email" {...form.register('email')} />
             <FieldError msg={form.formState.errors.email?.message} />
           </div>
           <Button type="submit" className="h-10 w-full" disabled={form.formState.isSubmitting}>
@@ -133,33 +251,21 @@ export function ResetRequestPage() {
   )
 }
 
-const passwordSchema = z
-  .object({
-    full_name: z.string().trim().max(120).optional(),
-    password: z
-      .string()
-      .min(10, 'Use at least 10 characters')
-      .regex(/[A-Za-z]/, 'Include a letter')
-      .regex(/\d/, 'Include a number'),
-    confirm: z.string(),
-  })
+const newPasswordSchema = z
+  .object({ password: passwordRules, confirm: z.string() })
   .refine((v) => v.password === v.confirm, { message: 'Passwords do not match', path: ['confirm'] })
 
-/** Used for both invite acceptance and password recovery. */
-export function SetPasswordPage({ mode }: { mode: 'invite' | 'reset' }) {
-  const { session, loading, profile, refresh } = useAuth()
+export function UpdatePasswordPage() {
+  const { session, loading } = useAuth()
   const navigate = useNavigate()
-  const form = useForm<z.infer<typeof passwordSchema>>({
-    resolver: zodResolver(passwordSchema),
-    defaultValues: { full_name: profile?.full_name ?? '', password: '', confirm: '' },
-  })
+  const form = useForm<z.infer<typeof newPasswordSchema>>({ resolver: zodResolver(newPasswordSchema), defaultValues: { password: '', confirm: '' } })
 
   if (loading) return null
   if (!session) {
     return (
-      <AuthLayout title="Link expired" subtitle="This link is invalid or has expired.">
+      <AuthLayout title="Link expired" subtitle="This reset link is invalid or has expired.">
         <Button asChild className="w-full">
-          <Link to={mode === 'reset' ? '/auth/reset' : '/login'}>{mode === 'reset' ? 'Request a new link' : 'Go to sign in'}</Link>
+          <Link to="/auth/reset">Request a new link</Link>
         </Button>
       </AuthLayout>
     )
@@ -171,63 +277,27 @@ export function SetPasswordPage({ mode }: { mode: 'invite' | 'reset' }) {
       toast.error(friendlyError(error))
       return
     }
-    if (mode === 'invite') {
-      const { error: actErr } = await supabase.rpc('activate_my_profile', { p_full_name: v.full_name || null })
-      if (actErr) {
-        toast.error(friendlyError(actErr))
-        return
-      }
-    }
-    refresh()
-    toast.success(mode === 'invite' ? 'Welcome to HomeBase!' : 'Password updated')
+    toast.success('Password updated')
     navigate('/', { replace: true })
   })
 
   return (
-    <AuthLayout
-      title={mode === 'invite' ? 'Set up your account' : 'Choose a new password'}
-      subtitle={mode === 'invite' ? `You’ve been invited as an administrator (${session.user.email}).` : undefined}
-    >
+    <AuthLayout title="Choose a new password">
       <form onSubmit={submit} className="space-y-4" noValidate>
-        {mode === 'invite' && (
-          <div className="space-y-1.5">
-            <Label htmlFor="full_name">Full name</Label>
-            <Input id="full_name" autoComplete="name" className="h-10" {...form.register('full_name')} />
-          </div>
-        )}
         <div className="space-y-1.5">
           <Label htmlFor="password">New password</Label>
-          <Input id="password" type="password" autoComplete="new-password" className="h-10" {...form.register('password')} />
+          <IconInput icon={Lock} id="password" type="password" autoComplete="new-password" {...form.register('password')} />
           <FieldError msg={form.formState.errors.password?.message} />
         </div>
         <div className="space-y-1.5">
           <Label htmlFor="confirm">Confirm password</Label>
-          <Input id="confirm" type="password" autoComplete="new-password" className="h-10" {...form.register('confirm')} />
+          <IconInput icon={Lock} id="confirm" type="password" autoComplete="new-password" {...form.register('confirm')} />
           <FieldError msg={form.formState.errors.confirm?.message} />
         </div>
         <Button type="submit" className="h-10 w-full" disabled={form.formState.isSubmitting}>
-          {form.formState.isSubmitting && <Loader2 className="animate-spin" />}
-          {mode === 'invite' ? 'Activate account' : 'Update password'}
+          {form.formState.isSubmitting && <Loader2 className="animate-spin" />} Update password
         </Button>
       </form>
-    </AuthLayout>
-  )
-}
-
-export function AccessDenied({ reason }: { reason: 'disabled' | 'no-role' }) {
-  const { signOut, session } = useAuth()
-  return (
-    <AuthLayout
-      title={reason === 'disabled' ? 'Account disabled' : 'No access yet'}
-      subtitle={
-        reason === 'disabled'
-          ? 'Your administrator account has been disabled. Contact the house Owner.'
-          : `${session?.user.email} has no role assigned. Ask the Owner to assign you a role.`
-      }
-    >
-      <Button variant="outline" className="w-full" onClick={() => signOut()}>
-        Sign out
-      </Button>
     </AuthLayout>
   )
 }

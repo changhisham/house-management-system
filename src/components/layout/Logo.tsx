@@ -22,7 +22,7 @@ export function Logo({ className }: { className?: string }) {
       <LogoMark />
       <div className="leading-none">
         <p className="text-[15px] font-semibold tracking-tight">HomeBase</p>
-        <p className="mt-0.5 text-[10px] font-medium uppercase tracking-[0.14em] text-muted-foreground">Shared house OS</p>
+        <p className="mt-0.5 text-[10px] font-medium uppercase tracking-[0.14em] text-muted-foreground">For housemates</p>
       </div>
     </div>
   )

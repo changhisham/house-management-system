@@ -1,8 +1,7 @@
 import { Suspense, useState } from 'react'
-import { NavLink, Outlet, useLocation } from 'react-router-dom'
+import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useTheme } from 'next-themes'
-import { Building, Check, ChevronsUpDown, LogOut, Menu, Monitor, Moon, MoreHorizontal, Sun, Wifi, WifiOff } from 'lucide-react'
-import { Avatar, AvatarFallback } from '@/components/ui/avatar'
+import { ArrowLeftRight, Check, Home, LogOut, Menu, Monitor, Moon, MoreHorizontal, Plus, Receipt, ShoppingBag, Sun, UserRound, Wifi, WifiOff } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
@@ -16,21 +15,18 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sh
 import { PageLoading } from '@/components/common/states'
 import { useAuth } from '@/hooks/useAuth'
 import { useOnline } from '@/hooks/useOnline'
-import { useProperty } from '@/hooks/useProperty'
-import { initials, titleCase } from '@/lib/format'
+import { memberDisplayName, useHousehold } from '@/hooks/useHousehold'
+import { MemberAvatar } from '@/components/common/display'
 import { cn } from '@/lib/utils'
 import { Logo } from './Logo'
 import { GROUP_LABELS, MOBILE_PRIMARY, NAV, type NavItem } from './nav'
-import { NotificationBell, useNotificationRefresh } from './NotificationBell'
 
 function useVisibleNav() {
-  const { can } = useAuth()
-  const { propertyId } = useProperty()
-  return NAV.filter((n) => !n.permission || can(n.permission, propertyId))
+  return NAV
 }
 
 function NavList({ items, onNavigate }: { items: NavItem[]; onNavigate?: () => void }) {
-  const groups = (['overview', 'finance', 'operations', 'admin'] as const).map((g) => ({ g, items: items.filter((i) => i.group === g) }))
+  const groups = (['home', 'money', 'house'] as const).map((g) => ({ g, items: items.filter((i) => i.group === g) }))
   return (
     <nav className="space-y-5" aria-label="Main">
       {groups
@@ -64,33 +60,36 @@ function NavList({ items, onNavigate }: { items: NavItem[]; onNavigate?: () => v
   )
 }
 
-function PropertySwitcher() {
-  const { properties, property, setPropertyId } = useProperty()
-  if (!property) return null
-  if (properties.length <= 1) {
-    return (
-      <div className="flex min-w-0 items-center gap-2 rounded-lg border bg-card/60 px-2.5 py-1.5 text-sm">
-        <Building className="size-4 shrink-0 text-primary" />
-        <span className="truncate font-medium">{property.name}</span>
-      </div>
-    )
-  }
+function HouseholdBadge() {
+  const { household } = useHousehold()
+  if (!household) return null
+  return (
+    <div className="flex min-w-0 items-center gap-2 rounded-lg border bg-card/60 px-2.5 py-1.5 text-sm">
+      <Home className="size-4 shrink-0 text-primary" />
+      <span className="truncate font-medium">{household.name}</span>
+    </div>
+  )
+}
+
+function QuickAdd() {
+  const navigate = useNavigate()
+  const online = useOnline()
+  const items = [
+    { label: 'Shared expense', icon: ShoppingBag, to: '/expenses?new=1' },
+    { label: 'Bill', icon: Receipt, to: '/bills?new=1' },
+    { label: 'Repayment', icon: ArrowLeftRight, to: '/balances?pay=1' },
+  ]
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="outline" className="min-w-0 max-w-64 justify-between gap-2">
-          <Building className="size-4 text-primary" />
-          <span className="truncate">{property.name}</span>
-          <ChevronsUpDown className="size-3.5 opacity-60" />
+        <Button size="sm" className="gap-1.5" disabled={!online} aria-label="Add">
+          <Plus /> <span className="hidden sm:inline">Add</span>
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="start" className="w-64">
-        <DropdownMenuLabel>Properties</DropdownMenuLabel>
-        {properties.map((p) => (
-          <DropdownMenuItem key={p.id} onClick={() => setPropertyId(p.id)}>
-            <span className="truncate">{p.name}</span>
-            {!p.is_active && <span className="ml-1 text-xs text-muted-foreground">(archived)</span>}
-            {p.id === property.id && <Check className="ml-auto" />}
+      <DropdownMenuContent align="end" className="w-52">
+        {items.map((i) => (
+          <DropdownMenuItem key={i.to} onClick={() => navigate(i.to)}>
+            <i.icon /> {i.label}
           </DropdownMenuItem>
         ))}
       </DropdownMenuContent>
@@ -136,22 +135,27 @@ function ThemeMenuItems() {
 }
 
 function UserMenu() {
-  const { profile, roles, signOut, session } = useAuth()
-  const name = profile?.full_name || profile?.email || session?.user.email || ''
+  const { profile, signOut, session } = useAuth()
+  const { me } = useHousehold()
+  const name = (me && memberDisplayName(me)) || profile?.full_name || profile?.email || session?.user.email || ''
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <Button variant="ghost" size="icon" className="rounded-full" aria-label="Account menu">
-          <Avatar className="size-8">
-            <AvatarFallback className="bg-primary/15 text-xs font-semibold text-primary">{initials(name)}</AvatarFallback>
-          </Avatar>
+          <MemberAvatar name={name} color={me?.color} />
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-60">
         <DropdownMenuLabel className="font-normal">
           <p className="truncate text-sm font-medium">{name}</p>
-          <p className="truncate text-xs text-muted-foreground">{roles.map(titleCase).join(', ') || 'No role'}</p>
+          <p className="truncate text-xs text-muted-foreground">{me?.role === 'owner' ? 'Household owner' : 'Housemate'} · {profile?.email}</p>
         </DropdownMenuLabel>
+        <DropdownMenuSeparator />
+        <DropdownMenuItem asChild>
+          <Link to="/settings?tab=profile">
+            <UserRound /> My profile
+          </Link>
+        </DropdownMenuItem>
         <DropdownMenuSeparator />
         <DropdownMenuLabel className="text-xs text-muted-foreground">Theme</DropdownMenuLabel>
         <ThemeMenuItems />
@@ -170,7 +174,6 @@ export function AppShell() {
   const [drawerOpen, setDrawerOpen] = useState(false)
   const location = useLocation()
   const online = useOnline()
-  useNotificationRefresh()
 
   const primary = items.filter((i) => MOBILE_PRIMARY.includes(i.to))
   const more = items.filter((i) => !MOBILE_PRIMARY.includes(i.to))
@@ -197,24 +200,24 @@ export function AppShell() {
               <Logo className="[&_p:last-child]:hidden" />
             </div>
             <div className="hidden min-w-0 md:block">
-              <PropertySwitcher />
+              <HouseholdBadge />
             </div>
             <div className="ml-auto flex items-center gap-1.5">
               <OnlineBadge />
-              <NotificationBell />
+              <QuickAdd />
               <UserMenu />
             </div>
           </div>
           {!online && (
             <div className="border-t border-warning/30 bg-warning/10 px-4 py-1.5 text-center text-xs font-medium text-warning sm:hidden">
-              Offline — showing cached screens. Changes are disabled until you reconnect.
+              You’re offline. You can look around, but nothing can be saved until you reconnect.
             </div>
           )}
         </header>
 
         <main className="mx-auto w-full max-w-[1400px] px-4 pb-28 pt-5 sm:px-6 lg:pb-10">
           <div className="mb-4 md:hidden">
-            <PropertySwitcher />
+            <HouseholdBadge />
           </div>
           <Suspense fallback={<PageLoading />}>
             <Outlet key={location.pathname.split('/')[1]} />
@@ -251,7 +254,7 @@ export function AppShell() {
                 }
               >
                 <item.icon className="size-5" />
-                {item.label.split(' ')[0]}
+                {item.short ?? item.label}
               </NavLink>
             </li>
           ))}
@@ -270,7 +273,7 @@ export function AppShell() {
       <Sheet open={moreOpen} onOpenChange={setMoreOpen}>
         <SheetContent side="bottom" className="max-h-[80dvh] rounded-t-2xl">
           <SheetHeader>
-            <SheetTitle>All modules</SheetTitle>
+            <SheetTitle>More</SheetTitle>
           </SheetHeader>
           <div className="grid grid-cols-3 gap-2 overflow-y-auto px-4 pb-6">
             {more.map((item) => (

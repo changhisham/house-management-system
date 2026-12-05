@@ -13,9 +13,9 @@ export default defineConfig({
       injectRegister: false,
       includeAssets: ['favicon.svg', 'apple-touch-icon-180x180.png'],
       manifest: {
-        name: 'HomeBase — Shared House Management',
+        name: 'HomeBase — for housemates',
         short_name: 'HomeBase',
-        description: 'Manage rooms, occupants, bills, payments, maintenance and more for shared houses.',
+        description: 'Rent, bills, shared expenses and who-owes-whom for housemates who rent together.',
         theme_color: '#121a2b',
         background_color: '#121a2b',
         display: 'standalone',

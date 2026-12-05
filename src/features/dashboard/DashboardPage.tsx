@@ -1,267 +1,207 @@
+import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { AlertCircle, ArrowRight, BedDouble, CalendarClock, CircleDollarSign, CreditCard, ListChecks, Plus, Receipt, Wallet, Wrench } from 'lucide-react'
+import { ArrowRight, CheckCircle2, HandCoins, Home, Receipt, ShoppingBag, TrendingUp, UserPlus, Wallet } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
-import { ChartCard, MoneyBarChart, SERIES_COLORS, BreakdownList } from '@/components/charts/charts'
+import { ChartCard, MoneyBarChart, SERIES_COLORS } from '@/components/charts/charts'
+import { Section } from '@/components/common/PageHeader'
 import { ColorDot, Money, StatCard, StatusBadge } from '@/components/common/display'
-import { PageHeader } from '@/components/common/PageHeader'
-import { EmptyState, ErrorState, LoadingState } from '@/components/common/states'
+import { EmptyState, LoadingState } from '@/components/common/states'
 import { useAuth } from '@/hooks/useAuth'
+import { memberDisplayName, useHousehold } from '@/hooks/useHousehold'
 import { useRows } from '@/hooks/useData'
-import { useProperty } from '@/hooks/useProperty'
-import { addDaysISO, daysUntil, endOfMonthISO, formatDate, formatRelative, monthsAgoISO, todayISO } from '@/lib/dates'
-import { titleCase } from '@/lib/format'
-import { formatMoney, sumCents, toCents } from '@/lib/money'
+import { useOnline } from '@/hooks/useOnline'
+import { daysUntil, formatDate, startOfMonthISO, toISODate } from '@/lib/dates'
+import { formatMoney, toCents } from '@/lib/money'
 import { supabase } from '@/lib/supabase'
-import type { AuditLog, BillSummary, MaintenanceRequest, OccupantBalanceRow, RoomOccupancyRow, Task } from '@/lib/types'
-import { monthlyChartRows, useCostBreakdown, useMonthlyFinancials } from '../reports/api'
+import { useBills, useFinanceKey, useMemberBalances, useObligations, useRentPeriods } from '@/features/finance/api'
+import { TransferDialog, type TransferPreset } from '@/features/finance/TransferDialog'
+import { ActivityList, useActivity } from '@/features/activity/ActivityFeed'
+import { RENT_STATUS_LABEL, RentProgress, monthLabel } from '@/features/rent/RentPage'
+
+function greeting() {
+  const h = new Date().getHours()
+  return h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening'
+}
 
 export default function DashboardPage() {
-  const { propertyId, property } = useProperty()
-  const { can, profile } = useAuth()
-  const today = todayISO()
-  const from = monthsAgoISO(5)
-  const to = endOfMonthISO()
-  const canFinance = can('bills.view', propertyId) && can('payments.view', propertyId)
+  const { profile } = useAuth()
+  const { me, members, household, memberName, settings, isOwner } = useHousehold()
+  const online = useOnline()
+  const key = useFinanceKey()
+  const balances = useMemberBalances()
+  const bills = useBills()
+  const rent = useRentPeriods()
+  const mineOpen = useObligations({ openOnly: true })
+  const activity = useActivity(40)
+  const [repay, setRepay] = useState<TransferPreset | undefined>()
 
-  const monthly = useMonthlyFinancials(propertyId, from, to)
-  const breakdown = useCostBreakdown(propertyId, monthsAgoISO(2), to)
-  const balances = useRows<OccupantBalanceRow>(['balances', propertyId], () =>
-    supabase.from('v_occupant_balances').select('*').eq('property_id', propertyId), canFinance)
-  const rooms = useRows<RoomOccupancyRow>(['rooms', propertyId, 'occupancy'], () => supabase.from('v_room_occupancy').select('*').eq('property_id', propertyId))
-  const upcoming = useRows<BillSummary>(['bills', propertyId, 'upcoming'], () =>
-    supabase.from('v_bill_summary').select('*').eq('property_id', propertyId).neq('status', 'void')
-      .or('provider_payment_status.eq.unpaid,collection_status.in.(unpaid,partial,unallocated)')
-      .lte('due_date', addDaysISO(today, 21)).order('due_date').limit(6), can('bills.view', propertyId))
-  const tasks = useRows<Task>(['tasks', propertyId, 'dashboard'], () =>
-    supabase.from('tasks').select('*').eq('property_id', propertyId).in('status', ['todo', 'in_progress', 'blocked'])
-      .order('due_date', { ascending: true, nullsFirst: false }).limit(6), can('tasks.view', propertyId))
-  const maintenance = useRows<MaintenanceRequest>(['maintenance', propertyId, 'open'], () =>
-    supabase.from('maintenance_requests').select('id,title,priority,status,scheduled_date').eq('property_id', propertyId)
-      .not('status', 'in', '(completed,cancelled)'), can('maintenance.view', propertyId))
-  const activity = useRows<AuditLog>(['audit', propertyId, 'recent'], () =>
-    supabase.from('audit_logs').select('id,occurred_at,actor_email,entity_type,action,reason').eq('property_id', propertyId)
-      .order('occurred_at', { ascending: false }).limit(8), can('audit.view', propertyId))
+  const spending = useRows<{ month: string; kind: string; amount: string }>([...key, 'spending'], () =>
+    supabase.from('v_monthly_spending').select('month,kind,amount').eq('household_id', key[1]).gte('month', toISODate(new Date(new Date().getFullYear(), new Date().getMonth() - 5, 1))),
+    Boolean(key[1]),
+  )
 
-  const months = monthlyChartRows(monthly.data)
-  const thisMonth = months[months.length - 1]
-  const outstanding = sumCents((balances.data ?? []).map((b) => toCents(b.outstanding)))
-  const overdue = sumCents((balances.data ?? []).map((b) => toCents(b.overdue)))
-  const credit = sumCents((balances.data ?? []).map((b) => toCents(b.credit_balance)))
-  const activeRooms = (rooms.data ?? []).filter((r) => r.status !== 'inactive')
-  const capacity = activeRooms.reduce((a, r) => a + r.max_occupants, 0)
-  const occupied = activeRooms.reduce((a, r) => a + r.current_occupants, 0)
-  const vacant = activeRooms.filter((r) => r.occupancy_status === 'vacant').length
-  const debtors = (balances.data ?? []).filter((b) => toCents(b.outstanding) > 0).sort((a, b) => toCents(b.outstanding) - toCents(a.outstanding))
+  const myNet = toCents(balances.data?.find((b) => b.member_id === me?.id)?.net ?? 0)
+  const thisMonth = startOfMonthISO()
+  const monthSpend = (spending.data ?? []).filter((r) => r.month === thisMonth).reduce((a, r) => a + toCents(r.amount), 0)
+  const window = settings?.reminder_days_before ?? 3
+  const upcoming = (bills.data ?? []).filter((b) => b.status === 'unpaid').sort((a, b) => (a.due_date ?? '9999').localeCompare(b.due_date ?? '9999')).slice(0, 5)
+  const currentRent = (rent.data ?? []).find((p) => p.period_month === thisMonth && p.status !== 'void') ?? (rent.data ?? []).find((p) => p.status !== 'void' && p.status !== 'settled')
+  const iOwe = (mineOpen.data ?? []).filter((o) => o.debtor_member_id === me?.id)
+  const owedToMe = (mineOpen.data ?? []).filter((o) => o.creditor_member_id === me?.id)
 
-  const greeting = (() => {
-    const h = new Date().getHours()
-    return h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening'
-  })()
+  const chart = useMemo(() => {
+    const months = Array.from({ length: 6 }, (_, i) => toISODate(new Date(new Date().getFullYear(), new Date().getMonth() - 5 + i, 1)))
+    return months.map((m) => {
+      const rows = (spending.data ?? []).filter((r) => r.month === m)
+      const sum = (k: string) => rows.filter((r) => r.kind === k).reduce((a, r) => a + toCents(r.amount), 0)
+      return { label: new Date(`${m}T00:00:00`).toLocaleDateString('en-MY', { month: 'short' }), rent: sum('rent'), bill: sum('bill'), expense: sum('expense') }
+    })
+  }, [spending.data])
+  const series = [
+    { key: 'rent', label: 'Rent', color: SERIES_COLORS[0] },
+    { key: 'bill', label: 'Bills', color: SERIES_COLORS[1] },
+    { key: 'expense', label: 'Shared expenses', color: SERIES_COLORS[2] },
+  ]
+
+  const name = (me && memberDisplayName(me)) || profile?.full_name?.split(' ')[0] || ''
 
   return (
-    <div className="space-y-6">
-      <PageHeader
-        title={`${greeting}${profile?.full_name ? `, ${profile.full_name.split(' ')[0]}` : ''}`}
-        description={`${property?.name} · ${formatDate(today, 'EEEE, d MMMM yyyy')}`}
-        actions={
-          <div className="flex flex-wrap gap-2">
-            {can('payments.manage', propertyId) && (
-              <Button asChild size="sm">
-                <Link to="/payments?new=1"><CreditCard /> Record payment</Link>
-              </Button>
-            )}
-            {can('bills.manage', propertyId) && (
-              <Button asChild size="sm" variant="outline">
-                <Link to="/bills?new=1"><Receipt /> Add bill</Link>
-              </Button>
-            )}
-            {can('expenses.manage', propertyId) && (
-              <Button asChild size="sm" variant="outline">
-                <Link to="/expenses?new=1"><Wallet /> Add expense</Link>
-              </Button>
-            )}
-            {can('maintenance.manage', propertyId) && (
-              <Button asChild size="sm" variant="outline">
-                <Link to="/maintenance?new=1"><Wrench /> Report issue</Link>
-              </Button>
-            )}
-          </div>
-        }
-      />
-
-      <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
-        {canFinance ? (
-          <>
-            <StatCard label="Collected this month" icon={CircleDollarSign} tone="green"
-              value={monthly.isLoading ? '…' : <Money cents={thisMonth?.collected ?? 0} />}
-              hint={thisMonth?.refunds ? `${formatMoney(thisMonth.refunds)} refunded` : 'From occupants, net of reversals'} />
-            <StatCard label="Outstanding" icon={AlertCircle} tone={overdue > 0 ? 'red' : 'amber'}
-              value={balances.isLoading ? '…' : <Money cents={outstanding} />}
-              hint={overdue > 0 ? <span className="text-destructive">{formatMoney(overdue)} overdue</span> : credit > 0 ? `${formatMoney(credit)} occupant credit` : 'Nothing overdue'} />
-            <StatCard label="House costs this month" icon={Wallet} tone="blue"
-              value={monthly.isLoading ? '…' : <Money cents={thisMonth?.house ?? 0} />}
-              hint={thisMonth ? `Bills ${formatMoney(thisMonth.bills)} · Expenses ${formatMoney(thisMonth.expenses)}` : undefined} />
-          </>
-        ) : null}
-        <StatCard label="Occupancy" icon={BedDouble} tone="teal"
-          value={rooms.isLoading ? '…' : `${capacity ? Math.round((occupied / capacity) * 100) : 0}%`}
-          hint={`${occupied}/${capacity} places filled · ${vacant} vacant room${vacant === 1 ? '' : 's'}`} />
+    <>
+      <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <p className="text-sm text-muted-foreground">{household?.name}</p>
+          <h1 className="text-2xl font-semibold tracking-tight">{greeting()}{name ? `, ${name}` : ''}</h1>
+        </div>
+        <div className="flex gap-2">
+          <Button asChild variant="outline" disabled={!online}><Link to="/bills?new=1"><Receipt /> Bill</Link></Button>
+          <Button asChild disabled={!online}><Link to="/expenses?new=1"><ShoppingBag /> Expense</Link></Button>
+        </div>
       </div>
 
-      {canFinance && (
-        <div className="grid gap-4 xl:grid-cols-3">
-          <div className="grid gap-4 md:grid-cols-2 xl:col-span-2">
-            {monthly.error ? (
-              <ErrorState error={monthly.error} onRetry={() => monthly.refetch()} className="md:col-span-2" />
-            ) : (
-              <>
-                <ChartCard title="House costs" description="Bills and expenses by month (last 6 months)" labelKey="label" data={months}
-                  format={(v) => formatMoney(v)} empty={!monthly.isLoading && months.every((m) => m.house === 0)}
-                  series={[{ key: 'bills', label: 'Bills', color: SERIES_COLORS[0] }, { key: 'expenses', label: 'Expenses', color: SERIES_COLORS[1] }]}>
-                  <MoneyBarChart data={months} labelKey="label" stacked
-                    series={[{ key: 'bills', label: 'Bills', color: SERIES_COLORS[0] }, { key: 'expenses', label: 'Expenses', color: SERIES_COLORS[1] }]} />
-                </ChartCard>
-                <ChartCard title="Allocated vs collected" description="Charged to occupants vs cash received" labelKey="label" data={months}
-                  format={(v) => formatMoney(v)} empty={!monthly.isLoading && months.every((m) => m.allocated === 0 && m.collected === 0)}
-                  series={[{ key: 'allocated', label: 'Allocated', color: SERIES_COLORS[2] }, { key: 'collected', label: 'Collected', color: SERIES_COLORS[3] }]}>
-                  <MoneyBarChart data={months} labelKey="label"
-                    series={[{ key: 'allocated', label: 'Allocated', color: SERIES_COLORS[2] }, { key: 'collected', label: 'Collected', color: SERIES_COLORS[3] }]} />
-                </ChartCard>
-              </>
-            )}
-          </div>
-          <Card className="gap-3 p-4 sm:p-5">
-            <div>
-              <h3 className="text-sm font-semibold">Where the money goes</h3>
-              <p className="text-xs text-muted-foreground">Bills & expenses, last 3 months</p>
-            </div>
-            {breakdown.isLoading ? <LoadingState rows={4} /> : (
-              <BreakdownList items={(breakdown.data ?? []).slice(0, 7).map((b) => ({ label: b.category, value: toCents(b.total), color: b.color, meta: b.source === 'bill' ? 'bill' : 'expense' }))} />
-            )}
-          </Card>
-        </div>
+      {isOwner && members.length < 2 && (
+        <Card className="mb-6 flex-row items-center gap-4 border-primary/30 bg-primary/5 p-4">
+          <UserPlus className="size-6 shrink-0 text-primary" />
+          <div className="flex-1 text-sm"><p className="font-medium">Invite your housemates</p><p className="text-muted-foreground">HomeBase works best once everyone has joined.</p></div>
+          <Button asChild size="sm"><Link to="/members">Invite</Link></Button>
+        </Card>
       )}
 
-      <div className="grid gap-4 lg:grid-cols-3">
-        {can('bills.view', propertyId) && (
-          <Panel title="Upcoming & unsettled bills" icon={CalendarClock} to="/bills">
-            {upcoming.isLoading ? <LoadingState rows={3} /> : !upcoming.data?.length ? (
-              <EmptyState title="No bills due soon" className="border-none py-6" />
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <Link to="/balances">
+          <StatCard
+            label="Your balance"
+            value={balances.isLoading ? '…' : myNet === 0 ? 'All square' : <Money cents={Math.abs(myNet)} className={myNet > 0 ? 'text-success' : 'text-warning'} />}
+            hint={myNet > 0 ? 'Housemates owe you' : myNet < 0 ? 'You owe housemates' : 'Nothing owed either way'}
+            icon={HandCoins}
+            tone={myNet < 0 ? 'amber' : 'green'}
+            className="h-full transition-colors hover:border-primary/40"
+          />
+        </Link>
+        <StatCard label="House spending this month" value={<Money cents={monthSpend} />} hint="Rent + bills + shared expenses" icon={TrendingUp} />
+        <Link to={currentRent ? `/rent/${currentRent.id}` : '/rent'}>
+          <StatCard
+            label="Rent"
+            value={currentRent ? RENT_STATUS_LABEL[currentRent.status] : 'Not set up'}
+            hint={currentRent ? `${monthLabel(currentRent.period_month)} · due ${formatDate(currentRent.due_date)}` : 'Set up this month’s rent'}
+            icon={Home}
+            tone={currentRent?.status === 'settled' ? 'green' : currentRent ? 'blue' : 'amber'}
+            className="h-full transition-colors hover:border-primary/40"
+          />
+        </Link>
+        <Link to="/bills">
+          <StatCard
+            label="Unpaid bills"
+            value={(bills.data ?? []).filter((b) => b.status === 'unpaid').length}
+            hint={<Money cents={(bills.data ?? []).filter((b) => b.status === 'unpaid').reduce((a, b) => a + toCents(b.amount), 0)} />}
+            icon={Receipt}
+            tone={upcoming.some((b) => b.due_date && daysUntil(b.due_date)! < 0) ? 'red' : 'teal'}
+            className="h-full transition-colors hover:border-primary/40"
+          />
+        </Link>
+      </div>
+
+      <div className="mt-6 grid gap-6 lg:grid-cols-3">
+        <div className="space-y-6 lg:col-span-2">
+          <Section title="What you owe" actions={iOwe.length > 0 && <Button size="sm" variant="ghost" asChild><Link to="/balances">All balances <ArrowRight /></Link></Button>}>
+            {mineOpen.isLoading ? (
+              <LoadingState rows={2} />
+            ) : iOwe.length === 0 ? (
+              <Card className="flex-row items-center gap-3 p-4 text-sm">
+                <CheckCircle2 className="size-5 text-success" /> You don’t owe anyone. {owedToMe.length > 0 && <span className="text-muted-foreground">Housemates owe you <Money cents={owedToMe.reduce((a, o) => a + toCents(o.outstanding), 0)} />.</span>}
+              </Card>
             ) : (
-              <ul className="divide-y">
-                {upcoming.data.map((b) => {
-                  const d = daysUntil(b.due_date) ?? 0
+              <ul className="divide-y rounded-xl border bg-card">
+                {iOwe.slice(0, 5).map((o) => (
+                  <li key={o.id} className="flex items-center gap-3 px-3 py-2.5 text-sm">
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate font-medium">{o.description}</p>
+                      <p className="text-xs text-muted-foreground">to {memberName(o.creditor_member_id)} · due {formatDate(o.due_date)}</p>
+                    </div>
+                    <Money value={o.outstanding} className="font-semibold" />
+                    <Button size="sm" variant="outline" disabled={!online} onClick={() => setRepay({ from: o.debtor_member_id, to: o.creditor_member_id, amountCents: toCents(o.outstanding), obligationId: o.id })}>Pay</Button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Section>
+
+          {currentRent && (
+            <Section title={`Rent · ${monthLabel(currentRent.period_month)}`}>
+              <Link to={`/rent/${currentRent.id}`}>
+                <Card className="gap-3 p-4 transition-colors hover:border-primary/40">
+                  <div className="flex items-center justify-between">
+                    <span className="text-sm text-muted-foreground">{memberName(currentRent.collector_member_id)} pays the landlord <Money value={currentRent.total_rent} /></span>
+                    <StatusBadge status={currentRent.status} label={RENT_STATUS_LABEL[currentRent.status]} />
+                  </div>
+                  <RentProgress p={currentRent} />
+                </Card>
+              </Link>
+            </Section>
+          )}
+
+          <ChartCard title="House spending" description="Last 6 months · repayments are never counted" series={series} data={chart} labelKey="label" format={(v) => formatMoney(v)} empty={!chart.some((c) => c.rent + c.bill + c.expense > 0)}>
+            <MoneyBarChart data={chart} labelKey="label" series={series} stacked />
+          </ChartCard>
+        </div>
+
+        <div className="space-y-6">
+          <Section title="Upcoming bills" actions={<Button size="sm" variant="ghost" asChild><Link to="/bills">All <ArrowRight /></Link></Button>}>
+            {bills.isLoading ? (
+              <LoadingState rows={3} />
+            ) : upcoming.length === 0 ? (
+              <EmptyState icon={Wallet} title="No unpaid bills" className="py-6" />
+            ) : (
+              <ul className="divide-y rounded-xl border bg-card">
+                {upcoming.map((b) => {
+                  const d = b.due_date ? daysUntil(b.due_date)! : null
+                  const soon = d !== null && d <= window
                   return (
                     <li key={b.id}>
-                      <Link to={`/bills/${b.id}`} className="flex items-center gap-3 py-2.5 hover:opacity-80">
+                      <Link to={`/bills/${b.id}`} className="flex items-center gap-3 px-3 py-2.5 text-sm hover:bg-muted/40">
                         <ColorDot color={b.category_color} />
                         <div className="min-w-0 flex-1">
-                          <p className="truncate text-sm font-medium">{b.title}</p>
-                          <p className={d < 0 ? 'text-xs text-destructive' : 'text-xs text-muted-foreground'}>
-                            {d < 0 ? `${-d}d overdue` : d === 0 ? 'Due today' : `Due in ${d}d`} · {titleCase(b.collection_status)}
+                          <p className="truncate font-medium">{b.title}</p>
+                          <p className={soon ? (d! < 0 ? 'text-xs text-destructive' : 'text-xs text-warning') : 'text-xs text-muted-foreground'}>
+                            {d === null ? 'No due date' : d < 0 ? `Overdue by ${-d} day${d === -1 ? '' : 's'}` : d === 0 ? 'Due today' : `Due ${formatDate(b.due_date)}`}
                           </p>
                         </div>
-                        <Money value={b.amount} className="text-sm font-medium" />
+                        <Money value={b.amount} className="font-medium" />
                       </Link>
                     </li>
                   )
                 })}
               </ul>
             )}
-          </Panel>
-        )}
-
-        {canFinance && (
-          <Panel title="Occupant balances" icon={CircleDollarSign} to="/occupants">
-            {balances.isLoading ? <LoadingState rows={3} /> : !debtors.length ? (
-              <EmptyState title="Everyone is settled up" className="border-none py-6" />
-            ) : (
-              <ul className="divide-y">
-                {debtors.slice(0, 6).map((b) => (
-                  <li key={b.occupant_id}>
-                    <Link to={`/occupants/${b.occupant_id}`} className="flex items-center justify-between gap-3 py-2.5 hover:opacity-80">
-                      <span className="truncate text-sm font-medium">{b.full_name}</span>
-                      <span className="text-right">
-                        <Money value={b.outstanding} className="block text-sm font-medium" />
-                        {toCents(b.overdue) > 0 && <span className="text-xs text-destructive">{formatMoney(toCents(b.overdue))} overdue</span>}
-                      </span>
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </Panel>
-        )}
-
-        {can('tasks.view', propertyId) && (
-          <Panel title="Tasks & chores" icon={ListChecks} to="/tasks"
-            extra={maintenance.data?.length ? <span className="text-xs text-muted-foreground">{maintenance.data.length} open repairs</span> : null}>
-            {tasks.isLoading ? <LoadingState rows={3} /> : !tasks.data?.length ? (
-              <EmptyState title="No open tasks" className="border-none py-6"
-                action={can('tasks.manage', propertyId) ? <Button asChild size="sm" variant="outline"><Link to="/tasks?new=1"><Plus /> New task</Link></Button> : undefined} />
-            ) : (
-              <ul className="divide-y">
-                {tasks.data.map((t) => {
-                  const d = daysUntil(t.due_date)
-                  return (
-                    <li key={t.id} className="flex items-center gap-3 py-2.5">
-                      <StatusBadge status={t.priority} />
-                      <div className="min-w-0 flex-1">
-                        <p className="truncate text-sm font-medium">{t.title}</p>
-                        <p className={d !== null && d < 0 ? 'text-xs text-destructive' : 'text-xs text-muted-foreground'}>
-                          {t.due_date ? (d! < 0 ? `Overdue · ${formatDate(t.due_date)}` : `Due ${formatDate(t.due_date)}`) : 'No due date'}
-                        </p>
-                      </div>
-                    </li>
-                  )
-                })}
-              </ul>
-            )}
-          </Panel>
-        )}
-      </div>
-
-      {can('audit.view', propertyId) && (
-        <Panel title="Recent activity" to="/activity">
-          {activity.isLoading ? <LoadingState rows={3} /> : !activity.data?.length ? (
-            <EmptyState title="No activity yet" className="border-none py-6" />
-          ) : (
-            <ul className="grid gap-x-6 sm:grid-cols-2">
-              {activity.data.map((a) => (
-                <li key={a.id} className="flex items-start gap-3 border-b py-2.5 text-sm">
-                  <span className="mt-1.5 size-1.5 shrink-0 rounded-full bg-primary" />
-                  <div className="min-w-0">
-                    <p className="truncate">
-                      <span className="font-medium">{a.actor_email ?? 'System'}</span>{' '}
-                      <span className="text-muted-foreground">{a.action}d</span> {titleCase(a.entity_type).replace(/s$/, '')}
-                    </p>
-                    <p className="truncate text-xs text-muted-foreground">{formatRelative(a.occurred_at)}{a.reason ? ` · ${a.reason}` : ''}</p>
-                  </div>
-                </li>
-              ))}
-            </ul>
-          )}
-        </Panel>
-      )}
-      <p className="text-center text-[11px] text-muted-foreground">
-        House costs are what the property incurred. Allocated is what occupants were charged. Collected is cash received — never counted as income.
-      </p>
-    </div>
-  )
-}
-
-function Panel({ title, icon: Icon, to, children, extra }: { title: string; icon?: typeof Receipt; to: string; children: React.ReactNode; extra?: React.ReactNode }) {
-  return (
-    <Card className="gap-2 p-4 sm:p-5">
-      <div className="flex items-center justify-between gap-2">
-        <h3 className="flex items-center gap-2 text-sm font-semibold">{Icon && <Icon className="size-4 text-muted-foreground" />}{title}</h3>
-        <div className="flex items-center gap-2">
-          {extra}
-          <Link to={to} className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline">View all <ArrowRight className="size-3" /></Link>
+          </Section>
+          <Section title="Recent activity" actions={<Button size="sm" variant="ghost" asChild><Link to="/activity">All <ArrowRight /></Link></Button>}>
+            <Card className="gap-0 p-2">
+              <ActivityList logs={activity.data} isLoading={activity.isLoading} compact />
+            </Card>
+          </Section>
         </div>
       </div>
-      {children}
-    </Card>
+      <TransferDialog open={Boolean(repay)} onOpenChange={(o) => !o && setRepay(undefined)} preset={repay} />
+    </>
   )
 }
