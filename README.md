@@ -8,7 +8,7 @@ React 19 · TypeScript · Vite · Tailwind CSS v4 · shadcn/ui · Lucide · Rech
 
 * **Architecture, screens, ER diagram, schema, financial model, roadmap:** [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
 
-## What's built (Phases 1–4)
+## What's built (Phases 1–5)
 
 | Area | Highlights |
 |---|---|
@@ -22,11 +22,14 @@ React 19 · TypeScript · Vite · Tailwind CSS v4 · shadcn/ui · Lucide · Rech
 | Notice board | Notices with pins, an **important** flag and per-person read receipts (“Seen by 2 of 3”), unread badges, comments and attachments |
 | Remarks | Feedback, complaints, suggestions and questions with a discussion thread, a written resolution, dismiss/reopen, and one-click conversion into a chore or a repair |
 | Maintenance | Repair requests with photos, quotes and invoices. Tracks who pays (landlord or house), who’s following it up, contractor with click-to-call, visit time (on the calendar and in reminders), estimated and actual cost, and status from reported to fixed. A house-paid repair can be **shared as an expense** in one atomic step |
+| Inventory | Shared, personal and landlord’s items with location, condition, quantity, purchase price, shop, serial number and warranty (reminders 30 days before it ends). Link an item to the shared expense it was bought with, report a repair straight from the item, attach the receipt, warranty card and manual, mark items as gone |
+| Documents | One library of every file in the house (house documents plus everything attached to bills, expenses, repairs, items, notices…) with categories, search, preview, download, expiry dates with reminders, and the tenancy agreement up front. Only the uploader or the owner can remove a file |
+| Reports | Any period (this month to 12 months, year to date, custom): spending by month, by category and by type; each housemate’s share of costs against what they paid upfront; balances now; settlement history; chore completion (done, on time, covered, skipped, overdue). Repayments, net-offs and debt simplification are never counted as spending. Excel export and print |
 | Integrity | `NUMERIC(12,2)` money (integer sen in TS), an append-only obligation ledger, atomic RPCs with pair locks, overpayment and duplicate-submit protection, immutable finalised records, full activity log |
 | Security | RLS on every table, finance writes only through validated `SECURITY DEFINER` RPCs, household-scoped private storage with signed URLs, no service-role key anywhere |
 | UX | Light and dark themes, a desktop sidebar, mobile bottom navigation, quick-add, loading / empty / error / confirmation states, offline read-only mode |
 
-Later phases (inventory, documents, reports, push notifications) are planned in the roadmap.
+Phase 6 (push notifications, PWA polish, security review, end-to-end tests, deployment) is planned in the roadmap.
 
 ## Setup
 
@@ -55,7 +58,7 @@ npm run dev                           # http://localhost:5173
 On a local or throwaway project, run in the SQL editor (or `psql`):
 
 1. `supabase/seeds/demo_users.sql`: creates `aiman@` / `ben@` / `chloe@demo.homebase.test`, password `HomeBase-demo-2026`
-2. `supabase/seeds/demo_data.sql`: creates their house with two rent months, four bills, four expenses, repayments, four chore rotations with some history, one-off chores, house events, notices, remarks and repairs
+2. `supabase/seeds/demo_data.sql`: creates their house with two rent months, four bills, four expenses, repayments, four chore rotations with some history, one-off chores, house events, notices, remarks, repairs and inventory
 
 ## Scripts
 
@@ -82,5 +85,7 @@ On a local or throwaway project, run in the SQL editor (or `psql`):
   * **Rotation parity:** TypeScript turn projection matches what the database later generates (300 random schedules).
   * **Events & comments:** validation, creator/owner deletion, threaded replies, author-only edits, soft deletes.
   * **Notices, remarks & repairs:** read receipts, author/owner permissions, written resolutions, one-time conversion to chores and repairs, scheduling, cost validation, atomic and idempotent sharing of repair costs, locked costs once shared.
+  * **Reports:** costs counted once (shares and upfront payments add up to the costs), repayments, net-offs, simplification, adjustments and reversals never change spending, voided costs drop out, shared repair costs appear once. Unit tests cover the period, category, contribution, repayment and chore aggregation.
+  * **Inventory & documents:** ownership rules, warranty and expense-link validation, item-to-repair links, mark-as-gone, file removal limited to uploader or owner.
   * **Isolation:** households can't see each other's data (RLS), and direct table writes are blocked.
   * **Seed:** the demo seed loads.

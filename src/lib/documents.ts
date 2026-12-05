@@ -22,6 +22,8 @@ export interface UploadMeta {
   category: string
   entityType?: string | null
   entityId?: string | null
+  expiresOn?: string | null
+  notes?: string | null
 }
 
 /** Upload to the private bucket, then record metadata. Rolls back the object if the row fails. */
@@ -45,6 +47,8 @@ export async function uploadDocument(file: File, meta: UploadMeta): Promise<Docu
       size_bytes: file.size,
       entity_type: meta.entityType ?? null,
       entity_id: meta.entityId ?? null,
+      expires_on: meta.expiresOn ?? null,
+      notes: meta.notes ?? null,
     })
     .select()
     .single()
@@ -70,3 +74,33 @@ export async function removeDocument(doc: DocumentRow) {
 }
 
 export const isImage = (mime: string) => mime.startsWith('image/')
+
+export const DOCUMENT_CATEGORIES = [
+  { value: 'agreement', label: 'Tenancy & agreements' },
+  { value: 'receipt', label: 'Receipts' },
+  { value: 'utility_bill', label: 'Utility bills' },
+  { value: 'invoice', label: 'Invoices & quotes' },
+  { value: 'warranty', label: 'Warranties' },
+  { value: 'manual', label: 'Manuals' },
+  { value: 'photo', label: 'Photos' },
+  { value: 'other', label: 'Other' },
+]
+export const documentCategoryLabel = (c: string) => DOCUMENT_CATEGORIES.find((x) => x.value === c)?.label ?? c
+
+/** Where an attached file lives in the app. */
+export function documentSource(d: Pick<DocumentRow, 'entity_type' | 'entity_id'>): { label: string; to: string | null } {
+  const id = d.entity_id
+  switch (d.entity_type) {
+    case 'bill': return { label: 'Bill', to: `/bills/${id}` }
+    case 'expense': return { label: 'Shared expense', to: `/expenses/${id}` }
+    case 'rent_period': return { label: 'Rent', to: `/rent/${id}` }
+    case 'rent_payment': return { label: 'Landlord payment', to: null }
+    case 'transfer': return { label: 'Repayment', to: '/balances' }
+    case 'chore': return { label: 'Chore', to: `/chores/${id}` }
+    case 'maintenance': return { label: 'Repair', to: `/maintenance/${id}` }
+    case 'inventory': return { label: 'Inventory item', to: `/inventory/${id}` }
+    case 'remark': return { label: 'Remark', to: `/remarks/${id}` }
+    case 'announcement': return { label: 'Notice', to: `/notices/${id}` }
+    default: return { label: 'House documents', to: null }
+  }
+}

@@ -52,7 +52,24 @@ describe('demo seed', () => {
              (select count(*) from remarks where converted_to_id is not null)::int converted,
              (select count(*) from maintenance_issues)::int issues,
              (select count(*) from maintenance_issues where expense_id is not null)::int shared`)
-    expect(c).toEqual({ notices: 3, pinned: 1, unread_chloe: 1, remarks: 4, converted: 2, issues: 4, shared: 1 })
+    expect(c).toEqual({ notices: 3, pinned: 1, unread_chloe: 1, remarks: 4, converted: 2, issues: 5, shared: 1 })
+  })
+
+  it('lists the inventory, linked to its expense and repairs', async () => {
+    const c = await one<{ items: number; landlord: number; personal: number; linked_expense: number; item_issues: number }>(db, `
+      select (select count(*) from inventory_items)::int items,
+             (select count(*) from inventory_items where ownership = 'landlord')::int landlord,
+             (select count(*) from inventory_items where ownership = 'personal')::int personal,
+             (select count(*) from inventory_items where expense_id is not null)::int linked_expense,
+             (select count(*) from maintenance_issues where inventory_item_id is not null)::int item_issues`)
+    expect(c).toEqual({ items: 6, landlord: 3, personal: 1, linked_expense: 1, item_issues: 1 })
+    // Reports and the dashboard agree, and only count costs.
+    const r = await one<{ lines: string; monthly: string; shares: string }>(db, `
+      select (select sum(amount)::numeric(12,2)::text from v_cost_lines) lines,
+             (select sum(amount)::numeric(12,2)::text from v_monthly_spending) monthly,
+             (select sum(share)::numeric(12,2)::text from v_member_costs) shares`)
+    expect(r.lines).toBe(r.monthly)
+    expect(r.shares).toBe(r.lines)
   })
 
   it('is safe to run twice', async () => {

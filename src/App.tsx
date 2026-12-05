@@ -27,6 +27,10 @@ const RemarksPage = lazy(() => import('@/features/remarks/RemarksPage'))
 const RemarkDetailPage = lazy(() => import('@/features/remarks/RemarkDetailPage'))
 const MaintenancePage = lazy(() => import('@/features/maintenance/MaintenancePage'))
 const MaintenanceDetailPage = lazy(() => import('@/features/maintenance/MaintenanceDetailPage'))
+const InventoryPage = lazy(() => import('@/features/inventory/InventoryPage'))
+const ItemDetailPage = lazy(() => import('@/features/inventory/ItemDetailPage'))
+const DocumentsPage = lazy(() => import('@/features/documents/DocumentsPage'))
+const ReportsPage = lazy(() => import('@/features/reports/ReportsPage'))
 const MembersPage = lazy(() => import('@/features/members/MembersPage'))
 const ActivityPage = lazy(() => import('@/features/activity/ActivityFeed'))
 const SettingsPage = lazy(() => import('@/features/settings/SettingsPage'))
@@ -93,6 +97,10 @@ export default function App() {
         <Route path="remarks/:id" element={<RemarkDetailPage />} />
         <Route path="maintenance" element={<MaintenancePage />} />
         <Route path="maintenance/:id" element={<MaintenanceDetailPage />} />
+        <Route path="inventory" element={<InventoryPage />} />
+        <Route path="inventory/:id" element={<ItemDetailPage />} />
+        <Route path="documents" element={<DocumentsPage />} />
+        <Route path="reports" element={<ReportsPage />} />
         <Route path="members" element={<MembersPage />} />
         <Route path="activity" element={<ActivityPage />} />
         <Route path="settings" element={<SettingsPage />} />

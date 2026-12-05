@@ -275,6 +275,8 @@ export interface DocumentRow {
   entity_type: string | null
   entity_id: string | null
   uploaded_by: string | null
+  expires_on: string | null
+  notes: string | null
   created_at: string
 }
 
@@ -436,7 +438,60 @@ export interface MaintenanceIssue {
   resolved_at: string | null
   reported_by_member_id: string | null
   source_remark_id: string | null
+  inventory_item_id: string | null
   created_at: string
   updated_at: string
   comment_count: number
+}
+
+// ---------- Phase 5: inventory, reports ----------
+
+export type ItemCategory = 'kitchen' | 'appliance' | 'furniture' | 'electronics' | 'cleaning' | 'bathroom' | 'decor' | 'other'
+export type ItemCondition = 'new' | 'good' | 'fair' | 'poor' | 'broken'
+export type Ownership = 'shared' | 'personal' | 'landlord'
+
+export interface InventoryItem {
+  id: string
+  household_id: string
+  name: string
+  category: ItemCategory
+  ownership: Ownership
+  owner_member_id: string | null
+  quantity: number
+  condition: ItemCondition
+  location: string | null
+  purchase_date: string | null
+  purchase_price: Numeric | null
+  purchased_from: string | null
+  warranty_until: string | null
+  serial_number: string | null
+  notes: string | null
+  expense_id: string | null
+  status: 'in_use' | 'disposed'
+  disposed_at: string | null
+  disposal_note: string | null
+  created_by: string | null
+  created_at: string
+  updated_at: string
+}
+
+export interface CostLine {
+  household_id: string
+  kind: 'bill' | 'expense' | 'rent'
+  source_id: string
+  title: string
+  category_name: string
+  category_color: string
+  spent_on: string
+  amount: Numeric
+}
+
+export interface MemberCost {
+  household_id: string
+  member_id: string
+  kind: 'bill' | 'expense' | 'rent'
+  source_id: string
+  spent_on: string
+  share: Numeric
+  paid: Numeric
 }

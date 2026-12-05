@@ -14,8 +14,12 @@ import { isOpen, useChores, useEvents } from '@/features/chores/api'
 import { useBills, useObligations, useRentPeriods } from '@/features/finance/api'
 import { monthLabel } from '@/features/rent/RentPage'
 import { isIssueOpen, useAnnouncements, useIssues } from '@/features/house/api'
+import { useInventory } from '@/features/inventory/api'
+import { useRows } from '@/hooks/useData'
+import { supabase } from '@/lib/supabase'
+import type { DocumentRow } from '@/lib/types'
 
-export type ReminderKind = 'chore' | 'bill' | 'rent' | 'debt' | 'event' | 'repair' | 'notice'
+export type ReminderKind = 'chore' | 'bill' | 'rent' | 'debt' | 'event' | 'repair' | 'notice' | 'warranty' | 'document'
 export type ReminderTone = 'overdue' | 'today' | 'soon'
 
 export interface Reminder {
@@ -40,6 +44,9 @@ export function useReminders() {
   const events = useEvents()
   const issues = useIssues()
   const notices = useAnnouncements()
+  const items = useInventory()
+  const { householdId } = useHousehold()
+  const expiring = useRows<Pick<DocumentRow, 'id' | 'title' | 'expires_on'>>(['documents', householdId, 'expiring'], () => supabase.from('documents').select('id,title,expires_on').eq('household_id', householdId).is('deleted_at', null).not('expires_on', 'is', null), Boolean(householdId))
 
   const reminders = useMemo(() => {
     if (!me) return []
@@ -95,9 +102,20 @@ export function useReminders() {
       if (n.read_by_me || !n.is_important) continue
       out.push({ key: `notice:${n.id}`, kind: 'notice', tone: 'today', title: n.title, detail: `Important notice from ${memberName(n.author_member_id)}`, to: `/notices/${n.id}`, sort: n.created_at.slice(0, 10) })
     }
+    for (const it of items.data ?? []) {
+      if (it.status !== 'in_use' || !it.warranty_until) continue
+      const d = daysUntil(it.warranty_until)!
+      if (d < 0 || d > 30) continue
+      out.push({ key: `warranty:${it.id}`, kind: 'warranty', tone: d === 0 ? 'today' : 'soon', title: `${it.name} warranty ends`, detail: d === 0 ? 'Today. Claim now if anything is wrong' : `In ${d} day${d === 1 ? '' : 's'} (${formatDate(it.warranty_until, 'd MMM')})`, to: `/inventory/${it.id}`, sort: it.warranty_until })
+    }
+    for (const doc of expiring.data ?? []) {
+      const d = daysUntil(doc.expires_on)!
+      if (d > 60 || d < -30) continue
+      out.push({ key: `doc:${doc.id}`, kind: 'document', tone: d < 0 ? 'overdue' : d <= 7 ? 'today' : 'soon', title: `${doc.title} ${d < 0 ? 'has expired' : 'expires soon'}`, detail: d < 0 ? `Expired ${formatDate(doc.expires_on, 'd MMM yyyy')}` : `On ${formatDate(doc.expires_on, 'd MMM yyyy')} (in ${d} day${d === 1 ? '' : 's'})`, to: '/documents', sort: doc.expires_on! })
+    }
     const rank = { overdue: 0, today: 1, soon: 2 }
     return out.sort((a, b) => rank[a.tone] - rank[b.tone] || a.sort.localeCompare(b.sort))
-  }, [me, settings, chores.data, bills.data, rent.data, owed.data, events.data, issues.data, notices.data, memberName])
+  }, [me, settings, chores.data, bills.data, rent.data, owed.data, events.data, issues.data, notices.data, items.data, expiring.data, memberName])
 
   return { reminders, isLoading: chores.isLoading || bills.isLoading || rent.isLoading || owed.isLoading || events.isLoading || issues.isLoading || notices.isLoading }
 }

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { Ban, CalendarClock, Check, ChevronDown, Hammer, HandCoins, Hourglass, Loader2, MessagesSquare, Pencil, Phone, RotateCcw, Trash2 } from 'lucide-react'
+import { Ban, CalendarClock, Check, ChevronDown, Hammer, HandCoins, Hourglass, Loader2, MessagesSquare, Package, Pencil, Phone, RotateCcw, Trash2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
@@ -241,6 +241,7 @@ export default function MaintenanceDetailPage() {
                 ) : i.contractor_phone ? <a key="p" href={`tel:${i.contractor_phone.replace(/[\s-]/g, '')}`} className="text-primary hover:underline">{i.contractor_phone}</a> : '—'],
                 ['Reported', `${memberName(i.reported_by_member_id)} · ${formatDateTime(i.created_at)}`],
                 ...(i.resolved_at ? ([['Fixed', formatDateTime(i.resolved_at)]] as Array<[string, React.ReactNode]>) : []),
+                ...(i.inventory_item_id ? ([['Item', <Link key="it" to={`/inventory/${i.inventory_item_id}`} className="inline-flex items-center gap-1 text-primary hover:underline"><Package className="size-3.5" /> View item</Link>]] as Array<[string, React.ReactNode]>) : []),
                 ...(i.source_remark_id ? ([['From', <Link key="r" to={`/remarks/${i.source_remark_id}`} className="inline-flex items-center gap-1 text-primary hover:underline"><MessagesSquare className="size-3.5" /> A remark</Link>]] as Array<[string, React.ReactNode]>) : []),
               ]}
             />

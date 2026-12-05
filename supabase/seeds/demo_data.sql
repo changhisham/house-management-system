@@ -1,7 +1,7 @@
 -- =====================================================================
 -- HomeBase · DEMO DATA (development only — never run in production)
 --
--- Builds a demo house (money, chores, rotations, events, notices, remarks, repairs) for three existing users:
+-- Builds a demo house (money, chores, rotations, events, notices, remarks, repairs, inventory) for three existing users:
 --   aiman@demo.homebase.test (owner), ben@demo.homebase.test, chloe@demo.homebase.test
 -- Create those users first (supabase/seeds/demo_users.sql does it on a
 -- local/dev Supabase project). Everything is created through the same
@@ -16,7 +16,7 @@ declare
   cat_tnb uuid; cat_water uuid; cat_net uuid; cat_iwk uuid;
   cat_groc uuid; cat_clean uuid; cat_water2 uuid; cat_equip uuid;
   rent_nov uuid; rent_dec uuid; bill uuid; e uuid;
-  rot_bin uuid; rot_bath uuid; rot_mop uuid; ch uuid; ev uuid; cm uuid; nt uuid; iss uuid; rk uuid;
+  rot_bin uuid; rot_bath uuid; rot_mop uuid; ch uuid; ev uuid; cm uuid; nt uuid; iss uuid; rk uuid; item uuid;
   friday date := current_date + ((5 - extract(isodow from current_date)::int + 7) % 7);
   this_month date := date_trunc('month', current_date)::date;
   last_month date := (date_trunc('month', current_date) - interval '1 month')::date;
@@ -217,6 +217,20 @@ begin
   rk := public.create_remark(h, 'complaint', 'Shower drain is really slow', 'Water pools for ages after a shower.');
   perform set_config('request.jwt.claim.sub', ua::text, true);
   perform public.convert_remark_to_issue(rk, 'Blocked shower drain', 'plumbing', 'Common bathroom', 'high', 'undecided');
+
+  -- Inventory.
+  perform set_config('request.jwt.claim.sub', ua::text, true);
+  select id into e from public.shared_expenses where household_id = h and description = 'New rice cooker';
+  perform public.add_inventory_item(h, 'Rice cooker', 'kitchen', 'shared', null, 1, 'new', 'Kitchen', current_date - 10, 189.00, 'Harvey Norman',
+    (current_date - 10 + interval '1 year')::date, 'Panasonic SR-CL188', 'Manual is in the kitchen drawer.', e);
+  perform public.add_inventory_item(h, 'Water dispenser', 'kitchen', 'landlord', null, 1, 'good', 'Kitchen', null, null, null, null, null, null, null);
+  perform public.add_inventory_item(h, 'Sofa (3-seater)', 'furniture', 'landlord', null, 1, 'fair', 'Living room', null, null, null, null, null, 'Small tear on the left armrest when we moved in. Photo in the landlord''s inventory list.', null);
+  item := public.add_inventory_item(h, 'Washing machine', 'appliance', 'landlord', null, 1, 'fair', 'Yard', null, null, null, null, 'LG 8kg front loader', null, null);
+  perform set_config('request.jwt.claim.sub', ub::text, true);
+  perform public.add_inventory_item(h, 'Vacuum cleaner', 'cleaning', 'shared', null, 1, 'good', 'Store room', current_date - 345, 399.00, 'Lazada',
+    current_date + 20, 'Dyson V8', null, null);
+  perform public.add_inventory_item(h, 'Air fryer', 'appliance', 'personal', mb, 1, 'good', 'Kitchen', current_date - 120, 259.00, 'Shopee', null, null, 'Ben''s, but feel free to use it. Just clean it after.', null);
+  perform public.report_item_issue(item, 'Washing machine leaks during spin', 'appliance', 'A puddle forms under the door on every spin cycle.', 'medium', 'landlord');
 
   perform set_config('request.jwt.claim.sub', '', true);
   raise notice 'Demo house created: %', h;

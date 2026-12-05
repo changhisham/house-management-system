@@ -1,4 +1,4 @@
-import { Activity, ArrowLeftRight, CalendarDays, ClipboardCheck, Home, LayoutDashboard, Megaphone, MessagesSquare, Receipt, Settings, ShoppingBag, Users, Wrench, type LucideIcon } from 'lucide-react'
+import { Activity, ArrowLeftRight, CalendarDays, ClipboardCheck, Home, LayoutDashboard, BarChart3, FolderOpen, Megaphone, MessagesSquare, Package, Receipt, Settings, ShoppingBag, Users, Wrench, type LucideIcon } from 'lucide-react'
 
 export interface NavItem {
   to: string
@@ -13,6 +13,7 @@ export interface NavItem {
 // Only modules that are built appear here — no placeholder screens.
 export const NAV: NavItem[] = [
   { to: '/', label: 'Dashboard', short: 'Home', icon: LayoutDashboard, group: 'home' },
+  { to: '/reports', label: 'Reports', icon: BarChart3, group: 'home' },
   { to: '/balances', label: 'Balances & Settle up', short: 'Balances', icon: ArrowLeftRight, group: 'money' },
   { to: '/rent', label: 'Rent', icon: Home, group: 'money' },
   { to: '/bills', label: 'Bills & Utilities', short: 'Bills', icon: Receipt, group: 'money' },
@@ -22,6 +23,8 @@ export const NAV: NavItem[] = [
   { to: '/notices', label: 'Notice board', short: 'Notices', icon: Megaphone, group: 'house', badge: 'notices' },
   { to: '/remarks', label: 'Remarks', icon: MessagesSquare, group: 'house' },
   { to: '/maintenance', label: 'Maintenance', icon: Wrench, group: 'house' },
+  { to: '/inventory', label: 'Inventory', icon: Package, group: 'house' },
+  { to: '/documents', label: 'Documents', icon: FolderOpen, group: 'house' },
   { to: '/members', label: 'Housemates', icon: Users, group: 'house' },
   { to: '/activity', label: 'Activity', icon: Activity, group: 'house' },
   { to: '/settings', label: 'Settings', icon: Settings, group: 'house' },

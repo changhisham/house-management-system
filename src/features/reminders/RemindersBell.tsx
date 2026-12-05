@@ -1,12 +1,12 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { ArrowLeftRight, Bell, BellRing, CalendarDays, ClipboardCheck, Home, Megaphone, Receipt, Wrench, type LucideIcon } from 'lucide-react'
+import { ArrowLeftRight, Bell, BellRing, CalendarDays, ClipboardCheck, FileClock, Home, Megaphone, Receipt, ShieldAlert, Wrench, type LucideIcon } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { cn } from '@/lib/utils'
 import { useReminders, type Reminder, type ReminderKind } from './useReminders'
 
-const ICON: Record<ReminderKind, LucideIcon> = { chore: ClipboardCheck, bill: Receipt, rent: Home, debt: ArrowLeftRight, event: CalendarDays, repair: Wrench, notice: Megaphone }
+const ICON: Record<ReminderKind, LucideIcon> = { chore: ClipboardCheck, bill: Receipt, rent: Home, debt: ArrowLeftRight, event: CalendarDays, repair: Wrench, notice: Megaphone, warranty: ShieldAlert, document: FileClock }
 const TONE = { overdue: 'text-destructive bg-destructive/10', today: 'text-warning bg-warning/10', soon: 'text-info bg-info/10' }
 
 export function ReminderList({ reminders, onNavigate, limit }: { reminders: Reminder[]; onNavigate?: () => void; limit?: number }) {

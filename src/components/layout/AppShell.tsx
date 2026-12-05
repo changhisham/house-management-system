@@ -1,7 +1,7 @@
 import { Suspense, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useTheme } from 'next-themes'
-import { ArrowLeftRight, CalendarPlus, Check, ClipboardCheck, Home, LogOut, Megaphone, Menu, MessagesSquare, Monitor, Moon, MoreHorizontal, Plus, Receipt, ShoppingBag, Sun, UserRound, Wifi, WifiOff, Wrench } from 'lucide-react'
+import { ArrowLeftRight, CalendarPlus, Check, ClipboardCheck, Home, LogOut, FileUp, Megaphone, Menu, MessagesSquare, Monitor, Moon, MoreHorizontal, Package, Plus, Receipt, ShoppingBag, Sun, UserRound, Wifi, WifiOff, Wrench } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
@@ -93,6 +93,8 @@ function QuickAdd() {
     { label: 'Notice', icon: Megaphone, to: '/notices?new=1' },
     { label: 'Repair', icon: Wrench, to: '/maintenance?new=1' },
     { label: 'Remark', icon: MessagesSquare, to: '/remarks?new=1' },
+    { label: 'Inventory item', icon: Package, to: '/inventory?new=1' },
+    { label: 'Document', icon: FileUp, to: '/documents?new=1' },
   ]
   return (
     <DropdownMenu>
@@ -198,7 +200,7 @@ export function AppShell() {
   return (
     <div className="min-h-dvh bg-background">
       {/* Desktop sidebar */}
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col border-r bg-sidebar lg:flex">
+      <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col border-r bg-sidebar lg:flex print:hidden">
         <div className="px-5 py-5">
           <Logo />
         </div>
@@ -207,8 +209,8 @@ export function AppShell() {
         </div>
       </aside>
 
-      <div className="lg:pl-64">
-        <header className="pt-safe sticky top-0 z-20 border-b bg-background/80 backdrop-blur-xl">
+      <div className="lg:pl-64 print:pl-0">
+        <header className="pt-safe sticky top-0 z-20 border-b bg-background/80 backdrop-blur-xl print:hidden">
           <div className="flex h-14 items-center gap-2 px-4 sm:px-6">
             <Button variant="ghost" size="icon" className="hidden md:inline-flex lg:hidden" onClick={() => setDrawerOpen(true)} aria-label="Open navigation">
               <Menu />
@@ -234,7 +236,7 @@ export function AppShell() {
         </header>
 
         <main className="mx-auto w-full max-w-[1400px] px-4 pb-28 pt-5 sm:px-6 lg:pb-10">
-          <div className="mb-4 md:hidden">
+          <div className="mb-4 md:hidden print:hidden">
             <HouseholdBadge />
           </div>
           <Suspense fallback={<PageLoading />}>
@@ -260,7 +262,7 @@ export function AppShell() {
       </Sheet>
 
       {/* Mobile bottom navigation */}
-      <nav className="pb-safe fixed inset-x-0 bottom-0 z-30 border-t bg-background/90 backdrop-blur-xl md:hidden" aria-label="Primary">
+      <nav className="pb-safe fixed inset-x-0 bottom-0 z-30 border-t bg-background/90 backdrop-blur-xl md:hidden print:hidden" aria-label="Primary">
         <ul className="grid grid-cols-5">
           {primary.map((item) => (
             <li key={item.to}>
