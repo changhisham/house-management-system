@@ -1,0 +1,165 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+@import "@fontsource-variable/inter";
+
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+    --color-success: var(--success);
+    --color-warning: var(--warning);
+    --color-info: var(--info);
+    --color-surface: var(--surface);
+    --font-heading: var(--font-sans);
+    --font-sans: 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
+    --color-sidebar-ring: var(--sidebar-ring);
+    --color-sidebar-border: var(--sidebar-border);
+    --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+    --color-sidebar-accent: var(--sidebar-accent);
+    --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+    --color-sidebar-primary: var(--sidebar-primary);
+    --color-sidebar-foreground: var(--sidebar-foreground);
+    --color-sidebar: var(--sidebar);
+    --color-chart-5: var(--chart-5);
+    --color-chart-4: var(--chart-4);
+    --color-chart-3: var(--chart-3);
+    --color-chart-2: var(--chart-2);
+    --color-chart-1: var(--chart-1);
+    --color-ring: var(--ring);
+    --color-input: var(--input);
+    --color-border: var(--border);
+    --color-destructive: var(--destructive);
+    --color-accent-foreground: var(--accent-foreground);
+    --color-accent: var(--accent);
+    --color-muted-foreground: var(--muted-foreground);
+    --color-muted: var(--muted);
+    --color-secondary-foreground: var(--secondary-foreground);
+    --color-secondary: var(--secondary);
+    --color-primary-foreground: var(--primary-foreground);
+    --color-primary: var(--primary);
+    --color-popover-foreground: var(--popover-foreground);
+    --color-popover: var(--popover);
+    --color-card-foreground: var(--card-foreground);
+    --color-card: var(--card);
+    --color-foreground: var(--foreground);
+    --color-background: var(--background);
+    --radius-sm: calc(var(--radius) * 0.6);
+    --radius-md: calc(var(--radius) * 0.8);
+    --radius-lg: var(--radius);
+    --radius-xl: calc(var(--radius) * 1.4);
+    --radius-2xl: calc(var(--radius) * 1.8);
+    --radius-3xl: calc(var(--radius) * 2.2);
+    --radius-4xl: calc(var(--radius) * 2.6);
+}
+
+/* HomeBase design tokens — light */
+:root {
+    --radius: 0.75rem;
+    --background: oklch(0.982 0.005 250);
+    --foreground: oklch(0.2 0.03 260);
+    --surface: oklch(0.965 0.008 250);
+    --card: oklch(1 0 0);
+    --card-foreground: oklch(0.2 0.03 260);
+    --popover: oklch(1 0 0);
+    --popover-foreground: oklch(0.2 0.03 260);
+    --primary: oklch(0.58 0.11 190);
+    --primary-foreground: oklch(0.99 0.01 190);
+    --secondary: oklch(0.955 0.01 250);
+    --secondary-foreground: oklch(0.25 0.03 260);
+    --muted: oklch(0.955 0.01 250);
+    --muted-foreground: oklch(0.5 0.025 260);
+    --accent: oklch(0.95 0.03 195);
+    --accent-foreground: oklch(0.3 0.06 200);
+    --destructive: oklch(0.58 0.22 25);
+    --success: oklch(0.6 0.14 158);
+    --warning: oklch(0.72 0.15 70);
+    --info: oklch(0.6 0.13 245);
+    --border: oklch(0.91 0.01 255);
+    --input: oklch(0.89 0.012 255);
+    --ring: oklch(0.58 0.11 190);
+    --chart-1: oklch(0.62 0.12 190);
+    --chart-2: oklch(0.6 0.15 250);
+    --chart-3: oklch(0.75 0.15 75);
+    --chart-4: oklch(0.6 0.18 300);
+    --chart-5: oklch(0.65 0.19 15);
+    --sidebar: oklch(0.975 0.006 250);
+    --sidebar-foreground: oklch(0.3 0.03 260);
+    --sidebar-primary: oklch(0.58 0.11 190);
+    --sidebar-primary-foreground: oklch(0.99 0 0);
+    --sidebar-accent: oklch(0.94 0.02 200);
+    --sidebar-accent-foreground: oklch(0.25 0.05 200);
+    --sidebar-border: oklch(0.91 0.01 255);
+    --sidebar-ring: oklch(0.58 0.11 190);
+}
+
+/* HomeBase design tokens — dark navy / charcoal with teal accents */
+.dark {
+    --background: oklch(0.165 0.022 258);
+    --foreground: oklch(0.95 0.008 250);
+    --surface: oklch(0.19 0.024 258);
+    --card: oklch(0.205 0.026 258);
+    --card-foreground: oklch(0.95 0.008 250);
+    --popover: oklch(0.22 0.028 258);
+    --popover-foreground: oklch(0.95 0.008 250);
+    --primary: oklch(0.79 0.12 188);
+    --primary-foreground: oklch(0.2 0.04 220);
+    --secondary: oklch(0.255 0.026 258);
+    --secondary-foreground: oklch(0.93 0.01 250);
+    --muted: oklch(0.245 0.024 258);
+    --muted-foreground: oklch(0.7 0.02 255);
+    --accent: oklch(0.28 0.045 215);
+    --accent-foreground: oklch(0.9 0.05 190);
+    --destructive: oklch(0.7 0.18 22);
+    --success: oklch(0.74 0.14 160);
+    --warning: oklch(0.8 0.14 75);
+    --info: oklch(0.72 0.12 245);
+    --border: oklch(1 0 0 / 8%);
+    --input: oklch(1 0 0 / 12%);
+    --ring: oklch(0.79 0.12 188);
+    --chart-1: oklch(0.79 0.12 188);
+    --chart-2: oklch(0.7 0.13 250);
+    --chart-3: oklch(0.82 0.14 80);
+    --chart-4: oklch(0.7 0.16 300);
+    --chart-5: oklch(0.7 0.17 15);
+    --sidebar: oklch(0.15 0.022 258);
+    --sidebar-foreground: oklch(0.85 0.012 250);
+    --sidebar-primary: oklch(0.79 0.12 188);
+    --sidebar-primary-foreground: oklch(0.2 0.04 220);
+    --sidebar-accent: oklch(0.24 0.035 230);
+    --sidebar-accent-foreground: oklch(0.95 0.03 190);
+    --sidebar-border: oklch(1 0 0 / 7%);
+    --sidebar-ring: oklch(0.79 0.12 188);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  html {
+    @apply font-sans;
+    -webkit-tap-highlight-color: transparent;
+  }
+  body {
+    @apply bg-background text-foreground antialiased;
+    font-feature-settings: "cv11", "ss01", "tnum" 0;
+  }
+  .tabular {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+@layer utilities {
+  .pb-safe { padding-bottom: env(safe-area-inset-bottom); }
+  .pt-safe { padding-top: env(safe-area-inset-top); }
+  .glow-teal { box-shadow: 0 0 0 1px color-mix(in oklch, var(--primary) 30%, transparent), 0 8px 30px -12px color-mix(in oklch, var(--primary) 45%, transparent); }
+  .bg-grid {
+    background-image: radial-gradient(color-mix(in oklch, var(--foreground) 7%, transparent) 1px, transparent 1px);
+    background-size: 18px 18px;
+  }
+}
+
+@media print {
+  aside, header, nav, [data-sonner-toaster], .print:hidden { display: none !important; }
+  .lg:pl-64 { padding-left: 0 !important; }
+  body { background: white; color: black; }
+}
