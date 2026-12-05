@@ -354,7 +354,7 @@ export interface HouseEvent {
 export interface Comment {
   id: string
   household_id: string
-  target_type: 'chore' | 'house_event'
+  target_type: 'chore' | 'house_event' | 'announcement' | 'remark' | 'maintenance'
   target_id: string
   parent_id: string | null
   author_member_id: string | null
@@ -362,4 +362,81 @@ export interface Comment {
   edited_at: string | null
   deleted_at: string | null
   created_at: string
+}
+
+// ---------- Phase 4: notices, remarks, maintenance ----------
+
+export interface Announcement {
+  id: string
+  household_id: string
+  author_member_id: string | null
+  title: string
+  body: string
+  is_important: boolean
+  pinned_at: string | null
+  pinned_by_member_id: string | null
+  edited_at: string | null
+  created_at: string
+  read_count: number
+  member_count: number
+  read_by_me: boolean
+  comment_count: number
+}
+
+export interface AnnouncementRead {
+  announcement_id: string
+  member_id: string
+  read_at: string
+}
+
+export type RemarkKind = 'feedback' | 'complaint' | 'suggestion' | 'question'
+export type RemarkStatus = 'open' | 'discussing' | 'resolved' | 'dismissed'
+
+export interface Remark {
+  id: string
+  household_id: string
+  author_member_id: string | null
+  kind: RemarkKind
+  title: string
+  body: string | null
+  status: RemarkStatus
+  resolution: string | null
+  resolved_at: string | null
+  resolved_by_member_id: string | null
+  converted_to_type: 'chore' | 'maintenance' | null
+  converted_to_id: string | null
+  edited_at: string | null
+  created_at: string
+  comment_count: number
+}
+
+export type IssueCategory = 'plumbing' | 'electrical' | 'aircon' | 'appliance' | 'furniture' | 'structure' | 'pest' | 'internet' | 'other'
+export type IssueStatus = 'open' | 'waiting' | 'scheduled' | 'in_progress' | 'resolved' | 'cancelled'
+export type Responsibility = 'landlord' | 'household' | 'undecided'
+
+export interface MaintenanceIssue {
+  id: string
+  household_id: string
+  title: string
+  description: string | null
+  category: IssueCategory
+  location: string | null
+  priority: Priority
+  status: IssueStatus
+  responsibility: Responsibility
+  assigned_member_id: string | null
+  contractor_name: string | null
+  contractor_phone: string | null
+  scheduled_for: string | null
+  estimated_cost: Numeric | null
+  actual_cost: Numeric | null
+  expense_id: string | null
+  expense_status: 'recorded' | 'void' | null
+  status_note: string | null
+  resolved_at: string | null
+  reported_by_member_id: string | null
+  source_remark_id: string | null
+  created_at: string
+  updated_at: string
+  comment_count: number
 }

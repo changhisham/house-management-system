@@ -1,7 +1,7 @@
 import { Suspense, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useTheme } from 'next-themes'
-import { ArrowLeftRight, CalendarPlus, Check, ClipboardCheck, Home, LogOut, Menu, Monitor, Moon, MoreHorizontal, Plus, Receipt, ShoppingBag, Sun, UserRound, Wifi, WifiOff } from 'lucide-react'
+import { ArrowLeftRight, CalendarPlus, Check, ClipboardCheck, Home, LogOut, Megaphone, Menu, MessagesSquare, Monitor, Moon, MoreHorizontal, Plus, Receipt, ShoppingBag, Sun, UserRound, Wifi, WifiOff, Wrench } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
@@ -20,11 +20,18 @@ import { MemberAvatar } from '@/components/common/display'
 import { cn } from '@/lib/utils'
 import { useChoreSync } from '@/features/chores/api'
 import { RemindersBell } from '@/features/reminders/RemindersBell'
+import { useUnreadNotices } from '@/features/house/api'
 import { Logo } from './Logo'
 import { GROUP_LABELS, MOBILE_PRIMARY, NAV, type NavItem } from './nav'
 
 function useVisibleNav() {
   return NAV
+}
+
+function NavBadge({ item }: { item: NavItem }) {
+  const { count } = useUnreadNotices()
+  if (item.badge !== 'notices' || !count) return null
+  return <span className="ml-auto min-w-5 rounded-full bg-primary px-1.5 text-center text-[10px] font-semibold leading-5 text-primary-foreground" aria-label={`${count} unread`}>{count}</span>
 }
 
 function NavList({ items, onNavigate }: { items: NavItem[]; onNavigate?: () => void }) {
@@ -52,6 +59,7 @@ function NavList({ items, onNavigate }: { items: NavItem[]; onNavigate?: () => v
                   >
                     <item.icon className="size-4 shrink-0 opacity-80 group-[.active]:text-sidebar-primary" />
                     {item.label}
+                    <NavBadge item={item} />
                   </NavLink>
                 </li>
               ))}
@@ -82,6 +90,9 @@ function QuickAdd() {
     { label: 'Repayment', icon: ArrowLeftRight, to: '/balances?pay=1' },
     { label: 'Chore', icon: ClipboardCheck, to: '/chores?new=1' },
     { label: 'Event', icon: CalendarPlus, to: '/calendar?new=1' },
+    { label: 'Notice', icon: Megaphone, to: '/notices?new=1' },
+    { label: 'Repair', icon: Wrench, to: '/maintenance?new=1' },
+    { label: 'Remark', icon: MessagesSquare, to: '/remarks?new=1' },
   ]
   return (
     <DropdownMenu>
@@ -179,6 +190,7 @@ export function AppShell() {
   const location = useLocation()
   const online = useOnline()
   useChoreSync()
+  const { count: unreadNotices } = useUnreadNotices()
 
   const primary = items.filter((i) => MOBILE_PRIMARY.includes(i.to))
   const more = items.filter((i) => !MOBILE_PRIMARY.includes(i.to))
@@ -270,7 +282,10 @@ export function AppShell() {
               onClick={() => setMoreOpen(true)}
               className="flex h-16 w-full flex-col items-center justify-center gap-1 text-[11px] font-medium text-muted-foreground"
             >
-              <MoreHorizontal className="size-5" />
+              <span className="relative">
+                <MoreHorizontal className="size-5" />
+                {unreadNotices > 0 && <span className="absolute -right-1 -top-0.5 size-2 rounded-full bg-primary" aria-label="Unread notices" />}
+              </span>
               More
             </button>
           </li>
@@ -291,7 +306,10 @@ export function AppShell() {
                   cn('flex flex-col items-center gap-2 rounded-xl border p-3 text-center text-xs font-medium', isActive ? 'border-primary/40 bg-primary/10 text-primary' : 'bg-card')
                 }
               >
-                <item.icon className="size-5" />
+                <span className="relative">
+                  <item.icon className="size-5" />
+                  {item.badge && <span className="absolute -right-3 -top-2"><NavBadge item={item} /></span>}
+                </span>
                 {item.label}
               </NavLink>
             ))}

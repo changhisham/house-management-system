@@ -13,8 +13,9 @@ import { expandOccurrences } from '@/lib/recurrence'
 import { isOpen, useChores, useEvents } from '@/features/chores/api'
 import { useBills, useObligations, useRentPeriods } from '@/features/finance/api'
 import { monthLabel } from '@/features/rent/RentPage'
+import { isIssueOpen, useAnnouncements, useIssues } from '@/features/house/api'
 
-export type ReminderKind = 'chore' | 'bill' | 'rent' | 'debt' | 'event'
+export type ReminderKind = 'chore' | 'bill' | 'rent' | 'debt' | 'event' | 'repair' | 'notice'
 export type ReminderTone = 'overdue' | 'today' | 'soon'
 
 export interface Reminder {
@@ -37,6 +38,8 @@ export function useReminders() {
   const rent = useRentPeriods()
   const owed = useObligations({ openOnly: true })
   const events = useEvents()
+  const issues = useIssues()
+  const notices = useAnnouncements()
 
   const reminders = useMemo(() => {
     if (!me) return []
@@ -81,9 +84,20 @@ export function useReminders() {
       const d = daysUntil(toISODate(occ.start))!
       out.push({ key: `event:${occ.key}`, kind: 'event', tone: occ.start <= now ? 'today' : toneFor(Math.max(d, 0)), title: e.title, detail: occ.start <= now ? 'Happening now' : `${d === 0 ? 'Today' : d === 1 ? 'Tomorrow' : format(occ.start, 'EEE d MMM')}${e.all_day ? '' : `, ${format(occ.start, 'h:mm a')}`}`, to: `/calendar/events/${e.id}`, sort: toISODate(occ.start) })
     }
+    for (const i of issues.data ?? []) {
+      if (!i.scheduled_for || !isIssueOpen(i)) continue
+      const at = new Date(i.scheduled_for)
+      const d = daysUntil(toISODate(at))!
+      if (d < 0 || d > 1) continue
+      out.push({ key: `repair:${i.id}`, kind: 'repair', tone: d === 0 ? 'today' : 'soon', title: `Repair visit: ${i.title}`, detail: `${d === 0 ? 'Today' : 'Tomorrow'}, ${format(at, 'h:mm a')}${i.contractor_name ? ` · ${i.contractor_name}` : ''}`, to: `/maintenance/${i.id}`, sort: toISODate(at) })
+    }
+    for (const n of notices.data ?? []) {
+      if (n.read_by_me || !n.is_important) continue
+      out.push({ key: `notice:${n.id}`, kind: 'notice', tone: 'today', title: n.title, detail: `Important notice from ${memberName(n.author_member_id)}`, to: `/notices/${n.id}`, sort: n.created_at.slice(0, 10) })
+    }
     const rank = { overdue: 0, today: 1, soon: 2 }
     return out.sort((a, b) => rank[a.tone] - rank[b.tone] || a.sort.localeCompare(b.sort))
-  }, [me, settings, chores.data, bills.data, rent.data, owed.data, events.data, memberName])
+  }, [me, settings, chores.data, bills.data, rent.data, owed.data, events.data, issues.data, notices.data, memberName])
 
-  return { reminders, isLoading: chores.isLoading || bills.isLoading || rent.isLoading || owed.isLoading || events.isLoading }
+  return { reminders, isLoading: chores.isLoading || bills.isLoading || rent.isLoading || owed.isLoading || events.isLoading || issues.isLoading || notices.isLoading }
 }

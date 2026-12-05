@@ -15,10 +15,11 @@ import { cn } from '@/lib/utils'
 import { isOpen, useChores, useEvents } from '@/features/chores/api'
 import { useBills, useRentPeriods } from '@/features/finance/api'
 import { monthLabel } from '@/features/rent/RentPage'
+import { isIssueOpen, useIssues } from '@/features/house/api'
 import { EventForm } from './EventForm'
 import { KIND_META, useCalendarItems, type CalItem, type CalKind } from './items'
 
-const KINDS: CalKind[] = ['event', 'chore', 'turn', 'bill', 'rent']
+const KINDS: CalKind[] = ['event', 'chore', 'turn', 'repair', 'bill', 'rent']
 
 function ItemRow({ item }: { item: CalItem }) {
   const body = (
@@ -41,6 +42,7 @@ function useExport() {
   const chores = useChores()
   const bills = useBills()
   const rent = useRentPeriods()
+  const issues = useIssues()
   const { me, settings, household, memberName } = useHousehold()
   return () => {
     const today = todayISO()
@@ -69,6 +71,11 @@ function useExport() {
     for (const p of rent.data ?? []) {
       if (p.status === 'void' || p.status === 'settled' || p.due_date < today || p.due_date > horizon) continue
       items.push({ uid: `rent-${p.id}`, title: `Rent due · ${monthLabel(p.period_month)}`, description: `${memberName(p.collector_member_id)} pays the landlord`, allDay: true, start: p.due_date, alarmMinutesBefore: billRemind * 1440 - 540 })
+    }
+    for (const i of issues.data ?? []) {
+      if (!i.scheduled_for || !isIssueOpen(i) || i.scheduled_for.slice(0, 10) < today) continue
+      const end = new Date(new Date(i.scheduled_for).getTime() + 60 * 60_000).toISOString()
+      items.push({ uid: `repair-${i.id}`, title: `Repair visit: ${i.title}`, description: [i.contractor_name, i.contractor_phone].filter(Boolean).join(' · ') || null, location: i.location, allDay: false, start: i.scheduled_for, end, alarmMinutesBefore: 120 })
     }
     if (!items.length) return toast.info('Nothing upcoming to export yet.')
     downloadIcs(`${(household?.name ?? 'homebase').replace(/[^\w-]+/g, '-').toLowerCase()}-calendar.ics`, buildIcs(items, household?.name ?? 'HomeBase'))
@@ -110,7 +117,7 @@ export default function CalendarPage() {
   const rangeEnd = view === 'agenda' ? addDaysISO(today, 60) : grid[41]
   const cal = useCalendarItems(rangeStart, rangeEnd)
   const visible = useMemo(
-    () => cal.items.filter((i) => kinds.has(i.kind) && (!mineOnly || i.kind === 'event' || i.kind === 'bill' || i.kind === 'rent' || i.memberId === me?.id || (i.kind === 'chore' && !i.memberId))),
+    () => cal.items.filter((i) => kinds.has(i.kind) && (!mineOnly || i.kind === 'event' || i.kind === 'bill' || i.kind === 'rent' || i.kind === 'repair' || i.memberId === me?.id || (i.kind === 'chore' && !i.memberId))),
     [cal.items, kinds, mineOnly, me?.id],
   )
   const byDay = useMemo(() => {
@@ -121,7 +128,10 @@ export default function CalendarPage() {
 
   const set = (next: Record<string, string | null>) => {
     const p = new URLSearchParams(params)
-    for (const [k, v] of Object.entries(next)) (v === null ? p.delete(k) : p.set(k, v))
+    for (const [k, v] of Object.entries(next)) {
+      if (v === null) p.delete(k)
+      else p.set(k, v)
+    }
     setParams(p, { replace: true })
   }
   const goMonth = (delta: number) => set({ m: format(addMonths(parseDate(month)!, delta), 'yyyy-MM'), d: null })
@@ -138,7 +148,7 @@ export default function CalendarPage() {
     <>
       <PageHeader
         title="Calendar"
-        description="Bills, rent, chores and house events in one place."
+        description="Bills, rent, chores, repairs and house events in one place."
         actions={
           <>
             <Button variant="outline" onClick={doExport} title="Download an .ics file for Apple, Google or Outlook Calendar"><Download /> Add to my calendar</Button>

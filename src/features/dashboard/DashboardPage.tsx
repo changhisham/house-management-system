@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { ArrowRight, BellRing, CalendarDays, CheckCircle2, ClipboardCheck, HandCoins, Home, Receipt, ShoppingBag, TrendingUp, UserPlus, Wallet } from 'lucide-react'
+import { ArrowRight, BellRing, CalendarDays, CheckCircle2, ClipboardCheck, HandCoins, Home, Megaphone, Pin, Receipt, ShoppingBag, TrendingUp, UserPlus, Wallet } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { ChartCard, MoneyBarChart, SERIES_COLORS } from '@/components/charts/charts'
@@ -23,6 +23,8 @@ import { ChoreRow, useQuickDone } from '@/features/chores/ChoreParts'
 import { EVENT_CATEGORIES, eventTime } from '@/features/calendar/items'
 import { ReminderList } from '@/features/reminders/RemindersBell'
 import { useReminders } from '@/features/reminders/useReminders'
+import { useAnnouncements } from '@/features/house/api'
+import { formatRelative } from '@/lib/dates'
 import { expandOccurrences } from '@/lib/recurrence'
 import { format } from 'date-fns'
 
@@ -46,6 +48,8 @@ export default function DashboardPage() {
   const events = useEvents()
   const { reminders } = useReminders()
   const { done, pending } = useQuickDone()
+  const notices = useAnnouncements()
+  const topNotices = (notices.data ?? []).slice().sort((a, b) => Number(a.read_by_me) - Number(b.read_by_me) || Number(b.is_important) - Number(a.is_important) || Number(Boolean(b.pinned_at)) - Number(Boolean(a.pinned_at)) || b.created_at.localeCompare(a.created_at)).slice(0, 3)
   const myChores = (chores.data ?? [])
     .filter((c) => isOpen(c) && c.assigned_member_id === me?.id)
     .sort((a, b) => (a.due_date ?? '9999').localeCompare(b.due_date ?? '9999'))
@@ -175,6 +179,29 @@ export default function DashboardPage() {
               </ul>
             )}
           </Section>
+
+          {topNotices.length > 0 && (
+            <Section title="Notice board" actions={<Button size="sm" variant="ghost" asChild><Link to="/notices">All notices <ArrowRight /></Link></Button>}>
+              <ul className="divide-y rounded-xl border bg-card">
+                {topNotices.map((n) => (
+                  <li key={n.id}>
+                    <Link to={`/notices/${n.id}`} className="flex items-start gap-3 px-3 py-2.5 hover:bg-muted/40">
+                      <span className={n.is_important && !n.read_by_me ? 'mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-full bg-warning/10 text-warning' : 'mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-full bg-muted text-muted-foreground'}>
+                        {n.pinned_at ? <Pin className="size-3.5" /> : <Megaphone className="size-3.5" />}
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="flex items-center gap-2 text-sm font-medium">
+                          <span className="truncate">{n.title}</span>
+                          {!n.read_by_me && <span className="size-2 shrink-0 rounded-full bg-primary" aria-label="Unread" />}
+                        </span>
+                        <span className="line-clamp-1 text-xs text-muted-foreground">{memberName(n.author_member_id)} · {formatRelative(n.created_at)} · {n.body}</span>
+                      </span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </Section>
+          )}
 
           {currentRent && (
             <Section title={`Rent · ${monthLabel(currentRent.period_month)}`}>

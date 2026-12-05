@@ -13,6 +13,7 @@ import type { EventCategory, HouseEvent } from '@/lib/types'
 import { useBills, useRentPeriods } from '@/features/finance/api'
 import { useChores, useEvents, useRotations } from '@/features/chores/api'
 import { monthLabel } from '@/features/rent/RentPage'
+import { ISSUE_STATUS_LABEL, isIssueOpen, useIssues } from '@/features/house/api'
 
 export const EVENT_CATEGORIES: Record<EventCategory, { label: string; icon: LucideIcon; color: string }> = {
   gathering: { label: 'House get-together', icon: PartyPopper, color: '#f472b6' },
@@ -25,12 +26,13 @@ export const EVENT_CATEGORIES: Record<EventCategory, { label: string; icon: Luci
 }
 export const EVENT_CATEGORY_OPTIONS = Object.entries(EVENT_CATEGORIES).map(([value, c]) => ({ value, label: c.label }))
 
-export type CalKind = 'event' | 'chore' | 'turn' | 'bill' | 'rent'
+export type CalKind = 'event' | 'chore' | 'turn' | 'repair' | 'bill' | 'rent'
 
 export const KIND_META: Record<CalKind, { label: string; color: string }> = {
   event: { label: 'Events', color: '#f472b6' },
   chore: { label: 'Chores', color: '#2dd4bf' },
   turn: { label: 'Planned turns', color: '#5eead4' },
+  repair: { label: 'Repairs', color: '#fb923c' },
   bill: { label: 'Bills', color: '#f59e0b' },
   rent: { label: 'Rent', color: '#60a5fa' },
 }
@@ -59,6 +61,7 @@ export function useCalendarItems(rangeStart: string, rangeEnd: string) {
   const chores = useChores()
   const rotations = useRotations()
   const events = useEvents()
+  const issues = useIssues()
   const { memberName } = useHousehold()
 
   const items = useMemo(() => {
@@ -83,6 +86,13 @@ export function useCalendarItems(rangeStart: string, rangeEnd: string) {
         out.push({ key: `turn:${r.id}:${t.seq}`, date: t.due, kind: 'turn', title: r.title, subtitle: `${memberName(t.memberId)}’s turn (planned)`, sortTime: '00:03', to: '/chores?tab=rotations', color: KIND_META.turn.color, memberId: t.memberId })
       }
     }
+    for (const i of issues.data ?? []) {
+      if (!i.scheduled_for || i.status === 'cancelled') continue
+      const at = new Date(i.scheduled_for)
+      const d = toISODate(at)
+      if (!inRange(d)) continue
+      out.push({ key: `repair:${i.id}`, date: d, kind: 'repair', title: i.title, subtitle: [i.contractor_name, isIssueOpen(i) ? 'Repair visit' : ISSUE_STATUS_LABEL[i.status]].filter(Boolean).join(' · '), time: format(at, 'h:mm a'), sortTime: format(at, 'HH:mm'), to: `/maintenance/${i.id}`, color: KIND_META.repair.color, done: i.status === 'resolved', memberId: i.assigned_member_id })
+    }
     const from = parseDate(rangeStart)!
     const to = new Date(`${rangeEnd}T23:59:59`)
     for (const occ of expandOccurrences(events.data ?? [], from, to, 5000)) {
@@ -96,12 +106,12 @@ export function useCalendarItems(rangeStart: string, rangeEnd: string) {
       }
     }
     return out.sort((a, b) => a.date.localeCompare(b.date) || a.sortTime.localeCompare(b.sortTime) || a.title.localeCompare(b.title))
-  }, [bills.data, rent.data, chores.data, rotations.data, events.data, rangeStart, rangeEnd, memberName])
+  }, [bills.data, rent.data, chores.data, rotations.data, events.data, issues.data, rangeStart, rangeEnd, memberName])
 
   return {
     items,
-    isLoading: bills.isLoading || rent.isLoading || chores.isLoading || rotations.isLoading || events.isLoading,
-    error: bills.error ?? rent.error ?? chores.error ?? rotations.error ?? events.error,
-    refetch: () => Promise.all([bills.refetch(), rent.refetch(), chores.refetch(), rotations.refetch(), events.refetch()]),
+    isLoading: bills.isLoading || rent.isLoading || chores.isLoading || rotations.isLoading || events.isLoading || issues.isLoading,
+    error: bills.error ?? rent.error ?? chores.error ?? rotations.error ?? events.error ?? issues.error,
+    refetch: () => Promise.all([bills.refetch(), rent.refetch(), chores.refetch(), rotations.refetch(), events.refetch(), issues.refetch()]),
   }
 }

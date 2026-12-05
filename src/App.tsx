@@ -21,6 +21,12 @@ const ChoresPage = lazy(() => import('@/features/chores/ChoresPage'))
 const ChoreDetailPage = lazy(() => import('@/features/chores/ChoreDetailPage'))
 const CalendarPage = lazy(() => import('@/features/calendar/CalendarPage'))
 const EventDetailPage = lazy(() => import('@/features/calendar/EventDetailPage'))
+const NoticesPage = lazy(() => import('@/features/notices/NoticesPage'))
+const NoticeDetailPage = lazy(() => import('@/features/notices/NoticeDetailPage'))
+const RemarksPage = lazy(() => import('@/features/remarks/RemarksPage'))
+const RemarkDetailPage = lazy(() => import('@/features/remarks/RemarkDetailPage'))
+const MaintenancePage = lazy(() => import('@/features/maintenance/MaintenancePage'))
+const MaintenanceDetailPage = lazy(() => import('@/features/maintenance/MaintenanceDetailPage'))
 const MembersPage = lazy(() => import('@/features/members/MembersPage'))
 const ActivityPage = lazy(() => import('@/features/activity/ActivityFeed'))
 const SettingsPage = lazy(() => import('@/features/settings/SettingsPage'))
@@ -81,6 +87,12 @@ export default function App() {
         <Route path="chores/:id" element={<ChoreDetailPage />} />
         <Route path="calendar" element={<CalendarPage />} />
         <Route path="calendar/events/:id" element={<EventDetailPage />} />
+        <Route path="notices" element={<NoticesPage />} />
+        <Route path="notices/:id" element={<NoticeDetailPage />} />
+        <Route path="remarks" element={<RemarksPage />} />
+        <Route path="remarks/:id" element={<RemarkDetailPage />} />
+        <Route path="maintenance" element={<MaintenancePage />} />
+        <Route path="maintenance/:id" element={<MaintenanceDetailPage />} />
         <Route path="members" element={<MembersPage />} />
         <Route path="activity" element={<ActivityPage />} />
         <Route path="settings" element={<SettingsPage />} />

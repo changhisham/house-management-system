@@ -1,6 +1,6 @@
 /** Human-readable household activity, built from the audit log. */
 import { Link } from 'react-router-dom'
-import { Activity, ArrowLeftRight, Ban, CalendarDays, CheckCircle2, ClipboardCheck, FileText, Home, MessageSquare, Pause, Play, Receipt, Repeat, Scale, Settings, ShoppingBag, SkipForward, Tag, Trash2, Users } from 'lucide-react'
+import { HandCoins as HandCoinsIcon, Activity, ArrowLeftRight, Ban, CalendarDays, CheckCircle2, ClipboardCheck, FileText, Home, Megaphone, MessageSquare, MessagesSquare, Pause, Pin, Play, Receipt, Repeat, Scale, Settings, ShoppingBag, SkipForward, Tag, Trash2, Users, Wrench } from 'lucide-react'
 import { DataTable, type Column } from '@/components/common/DataTable'
 import { PageHeader } from '@/components/common/PageHeader'
 import { EmptyState, LoadingState } from '@/components/common/states'
@@ -12,7 +12,7 @@ import { supabase } from '@/lib/supabase'
 import type { ActivityLog } from '@/lib/types'
 import { cn } from '@/lib/utils'
 
-const FEED_TYPES = ['bills', 'shared_expenses', 'rent_periods', 'rent_payments', 'money_transfers', 'financial_adjustments', 'household_members', 'household_invitations', 'households', 'documents', 'bill_categories', 'expense_categories', 'household_settings', 'chores', 'chore_rotations', 'house_events', 'comments']
+const FEED_TYPES = ['bills', 'shared_expenses', 'rent_periods', 'rent_payments', 'money_transfers', 'financial_adjustments', 'household_members', 'household_invitations', 'households', 'documents', 'bill_categories', 'expense_categories', 'household_settings', 'chores', 'chore_rotations', 'house_events', 'comments', 'announcements', 'remarks', 'maintenance_issues']
 
 export function useActivity(limit = 200) {
   const { householdId } = useHousehold()
@@ -115,9 +115,47 @@ export function useDescribe() {
         if (l.action === 'delete') return { actor, icon: Trash2, text: `removed “${b.title}” from the calendar`, tone: 'text-muted-foreground' }
         return { actor, icon: CalendarDays, text: `updated “${a.title}”`, to: `/calendar/events/${l.entity_id}` }
       }
-      case 'comments':
+      case 'comments': {
         if (l.action !== 'insert') return null
-        return { actor, icon: MessageSquare, text: `commented on ${a.target_type === 'chore' ? 'a chore' : 'an event'}: “${String(a.body).slice(0, 80)}${String(a.body).length > 80 ? '…' : ''}”`, to: a.target_type === 'chore' ? `/chores/${a.target_id}` : `/calendar/events/${a.target_id}` }
+        const where: Record<string, [string, string]> = {
+          chore: ['a chore', `/chores/${a.target_id}`], house_event: ['an event', `/calendar/events/${a.target_id}`],
+          announcement: ['a notice', `/notices/${a.target_id}`], remark: ['a remark', `/remarks/${a.target_id}`], maintenance: ['a repair', `/maintenance/${a.target_id}`],
+        }
+        const [label, to] = where[a.target_type as string] ?? ['something', '/']
+        return { actor, icon: MessageSquare, text: `commented on ${label}: “${String(a.body).slice(0, 80)}${String(a.body).length > 80 ? '…' : ''}”`, to }
+      }
+      case 'announcements': {
+        const b = (l.before ?? {}) as Record<string, unknown>
+        const to = `/notices/${l.entity_id}`
+        if (l.action === 'insert') return { actor, icon: Megaphone, text: `posted ${a.is_important ? 'an important notice' : 'a notice'}: “${a.title}”`, to }
+        if (l.action === 'delete') return { actor, icon: Trash2, text: `removed the notice “${b.title}”`, tone: 'text-muted-foreground' }
+        if (Boolean(b.pinned_at) !== Boolean(a.pinned_at)) return { actor, icon: Pin, text: `${a.pinned_at ? 'pinned' : 'unpinned'} “${a.title}”`, to }
+        if (b.edited_at !== a.edited_at) return { actor, icon: Megaphone, text: `edited the notice “${a.title}”`, to }
+        return null
+      }
+      case 'remarks': {
+        const b = (l.before ?? {}) as Record<string, unknown>
+        const to = `/remarks/${l.entity_id}`
+        if (l.action === 'insert') return { actor, icon: MessagesSquare, text: `raised a ${a.kind}: “${a.title}”`, to }
+        if (l.action === 'delete') return { actor, icon: Trash2, text: `deleted the remark “${b.title}”`, tone: 'text-muted-foreground' }
+        if (a.converted_to_type && !b.converted_to_type) return { actor, icon: a.converted_to_type === 'chore' ? ClipboardCheck : Wrench, text: `turned “${a.title}” into a ${a.converted_to_type === 'chore' ? 'chore' : 'repair'}`, to, tone: 'text-success' }
+        if (l.action === 'status:resolved') return { actor, icon: CheckCircle2, text: `resolved “${a.title}”: ${a.resolution}`, to, tone: 'text-success' }
+        if (l.action === 'status:dismissed') return { actor, icon: Ban, text: `dismissed “${a.title}”`, to, tone: 'text-muted-foreground' }
+        if (l.action === 'status:open') return { actor, icon: MessagesSquare, text: `reopened “${a.title}”`, to }
+        return null
+      }
+      case 'maintenance_issues': {
+        const b = (l.before ?? {}) as Record<string, unknown>
+        const to = `/maintenance/${l.entity_id}`
+        if (l.action === 'insert') return { actor, icon: Wrench, text: `reported a repair: “${a.title}”`, to }
+        if (l.action === 'delete') return { actor, icon: Trash2, text: `deleted the repair “${b.title}”`, tone: 'text-muted-foreground' }
+        if (l.action === 'status:resolved') return { actor, icon: CheckCircle2, text: `marked “${a.title}” fixed${a.actual_cost !== null ? ` (${rm(a.actual_cost)})` : ''}`, to, tone: 'text-success' }
+        if (l.action === 'status:cancelled') return { actor, icon: Ban, text: `cancelled the repair “${a.title}”`, to, tone: 'text-muted-foreground' }
+        if (l.action === 'status:scheduled') return { actor, icon: CalendarDays, text: `booked a visit for “${a.title}”`, to }
+        if (l.action.startsWith('status:')) return { actor, icon: Wrench, text: `updated “${a.title}”: ${String(l.action.slice(7)).replace('_', ' ')}${a.status_note ? ` — ${a.status_note}` : ''}`, to }
+        if (a.expense_id && a.expense_id !== b.expense_id) return { actor, icon: HandCoinsIcon, text: `shared the repair cost for “${a.title}” (${rm(a.actual_cost)})`, to }
+        return null
+      }
       default:
         return null
     }
@@ -181,7 +219,7 @@ export default function ActivityPage() {
           options: [
             { value: 'money', label: 'Money' }, { value: 'chores', label: 'Chores & calendar' }, { value: 'house', label: 'House & people' },
           ],
-          value: (r) => (['household_members', 'household_invitations', 'households', 'household_settings'].includes(r.l.entity_type) ? 'house' : ['chores', 'chore_rotations', 'house_events', 'comments'].includes(r.l.entity_type) ? 'chores' : 'money'),
+          value: (r) => (['household_members', 'household_invitations', 'households', 'household_settings', 'announcements', 'remarks', 'maintenance_issues'].includes(r.l.entity_type) ? 'house' : ['chores', 'chore_rotations', 'house_events', 'comments'].includes(r.l.entity_type) ? 'chores' : 'money'),
         }]}
         empty={<EmptyState icon={Activity} title="No activity yet" />}
       />

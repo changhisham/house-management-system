@@ -129,7 +129,9 @@ erDiagram
   households ||--o{ remarks : has
   households ||--o{ comments : "polymorphic target"
   households ||--o{ maintenance_issues : has
-  maintenance_issues ||--o{ maintenance_updates : has
+  maintenance_issues |o--o| shared_expenses : "cost shared as"
+  remarks |o--o| maintenance_issues : "converted to"
+  announcements ||--o{ announcement_reads : "read by"
   households ||--o{ inventory : has
   households ||--o{ documents : has
   households ||--o{ notifications : has
@@ -172,7 +174,7 @@ Every table has a `uuid` PK (`gen_random_uuid()`), `household_id` FK (except `pr
 
 ### Later phases (schema sketched now, built in the phase)
 
-`chores` (title, category, priority, due_date, status, assigned_member_id, rotation_id + occurrence_seq, rotation_member_id, completed_by/at, status_note, remind_days_before; photos via `documents`) · `chore_rotations` (frequency daily/weekly/monthly × interval, member_order[], next_index cursor, generated_count, anchor_date/anchor_seq) · `house_events` (start/end, all_day, repeat rule, remind_minutes_before) · `comments` (target_type, target_id, parent_id) · `announcements` (pinned, read receipts via `announcement_reads`) · `remarks` (type, status, resolution, converted_to_type/id) · `comments` (target_type, target_id, parent_id) · `maintenance_issues` · `maintenance_updates` · `inventory` · `documents` · `notifications`.
+`chores` (title, category, priority, due_date, status, assigned_member_id, rotation_id + occurrence_seq, rotation_member_id, completed_by/at, status_note, remind_days_before; photos via `documents`) · `chore_rotations` (frequency daily/weekly/monthly × interval, member_order[], next_index cursor, generated_count, anchor_date/anchor_seq) · `house_events` (start/end, all_day, repeat rule, remind_minutes_before) · `comments` (target_type, target_id, parent_id) · `announcements` (is_important, pinned_at, edited_at; read receipts in `announcement_reads`) · `remarks` (kind, status open/discussing/resolved/dismissed, resolution, converted_to_type/id) · `maintenance_issues` (category, location, priority, status, responsibility landlord/household/undecided, coordinator, contractor + phone, scheduled_for, estimated/actual cost, expense_id, source_remark_id; progress updates are comments, status history comes from the audit log) · `inventory` · `documents` · `notifications`.
 
 **Chore rotation (as built):** `chore_rotations` holds `member_order`, `next_index` (the cursor), `generated_count`, and an anchor (`anchor_date` for turn `anchor_seq`). Turn *n* is due at `anchor_date + (n − anchor_seq) × interval`, computed from the anchor rather than step by step, so monthly turns on the 29th–31st never drift. `sync_chores` (called when the app opens and every 30 minutes) creates each turn once it is within the lookahead (min(7 days, period − 1)) as a `chores` row with `rotation_id`, `occurrence_seq` and `rotation_member_id`. Editing the schedule re-anchors from the next not-yet-created turn. Pausing then resuming re-anchors to the first date on or after today (no backlog). A member leaving is removed from every order with the cursor adjusted so the same person stays next, and their open chores become unassigned. The calendar previews future turns with an identical TypeScript implementation (parity-tested). House events are stored once with a repeat rule and expanded on the client. Comments are a generic `comments` table (target_type, target_id, one level of replies, soft delete). Reminders are computed in the client from settings (`chore_reminder_days`, `reminder_days_before`); push delivery is Phase 6.
 
@@ -251,6 +253,6 @@ Every table has a `uuid` PK (`gen_random_uuid()`), `household_id` FK (except `pr
 | **1** | Foundation, auth, household creation, invitations, members, design system, dashboard shell, settings | Sign up → create household → invite → second user accepts. Isolation tests pass |
 | **2** | Rent, bills, split engine, shared expenses, reimbursements, settlement, adjustments, finance tests | All split/rent/reimbursement/balance/RLS tests pass. UI flows work end-to-end on the live DB |
 | **3** | Chores + rotation, manual assignment, calendar, reminders | Rotation integrity tests pass ✓ |
-| 4 | Notice board, remarks (convert → chore/maintenance), maintenance | |
+| **4** | Notice board, remarks (convert → chore/maintenance), maintenance | Read receipts, conversion and repair-cost tests pass ✓ |
 | 5 | Inventory, documents, reports & charts | Reports never count transfers as spending |
 | 6 | Notifications (in-app + Web Push), PWA polish, security review, E2E, Vercel deploy | |

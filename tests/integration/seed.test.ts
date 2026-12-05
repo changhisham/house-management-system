@@ -20,7 +20,7 @@ describe('demo seed', () => {
       select (select count(*) from household_members)::int m, (select count(*) from bills)::int b,
              (select count(*) from shared_expenses)::int e, (select count(*) from rent_periods)::int r,
              (select count(*) from money_transfers)::int t`)
-    expect(c).toEqual({ m: 3, b: 4, e: 4, r: 2, t: 6 })
+    expect(c).toEqual({ m: 3, b: 4, e: 5, r: 2, t: 6 })
   })
 
   it('leaves consistent balances and the expected rent states', async () => {
@@ -37,8 +37,22 @@ describe('demo seed', () => {
              (select count(*) from chores where rotation_member_id <> assigned_member_id)::int covered,
              (select count(*) from chores where status = 'todo' and due_date < current_date)::int overdue,
              (select count(*) from house_events)::int events,
-             (select count(*) from comments)::int comments`)
+             (select count(*) from comments where target_type in ('chore', 'house_event'))::int comments`)
     expect(c).toEqual({ rot: 4, done: 5, covered: 1, overdue: 1, events: 3, comments: 4 })
+  })
+
+  it('fills the notice board, remarks and repairs', async () => {
+    const c = await one<{ notices: number; pinned: number; unread_chloe: number; remarks: number; converted: number; issues: number; shared: number }>(db, `
+      select (select count(*) from announcements)::int notices,
+             (select count(*) from announcements where pinned_at is not null)::int pinned,
+             (select count(*) from announcements a where not exists (
+                select 1 from announcement_reads r join household_members m on m.id = r.member_id join profiles p on p.id = m.user_id
+                where r.announcement_id = a.id and p.email = 'chloe@demo.homebase.test'))::int unread_chloe,
+             (select count(*) from remarks)::int remarks,
+             (select count(*) from remarks where converted_to_id is not null)::int converted,
+             (select count(*) from maintenance_issues)::int issues,
+             (select count(*) from maintenance_issues where expense_id is not null)::int shared`)
+    expect(c).toEqual({ notices: 3, pinned: 1, unread_chloe: 1, remarks: 4, converted: 2, issues: 4, shared: 1 })
   })
 
   it('is safe to run twice', async () => {

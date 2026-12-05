@@ -1,7 +1,7 @@
 -- =====================================================================
 -- HomeBase · DEMO DATA (development only — never run in production)
 --
--- Builds a demo house (money, chores, rotations, events) for three existing users:
+-- Builds a demo house (money, chores, rotations, events, notices, remarks, repairs) for three existing users:
 --   aiman@demo.homebase.test (owner), ben@demo.homebase.test, chloe@demo.homebase.test
 -- Create those users first (supabase/seeds/demo_users.sql does it on a
 -- local/dev Supabase project). Everything is created through the same
@@ -16,7 +16,7 @@ declare
   cat_tnb uuid; cat_water uuid; cat_net uuid; cat_iwk uuid;
   cat_groc uuid; cat_clean uuid; cat_water2 uuid; cat_equip uuid;
   rent_nov uuid; rent_dec uuid; bill uuid; e uuid;
-  rot_bin uuid; rot_bath uuid; rot_mop uuid; ch uuid; ev uuid; cm uuid;
+  rot_bin uuid; rot_bath uuid; rot_mop uuid; ch uuid; ev uuid; cm uuid; nt uuid; iss uuid; rk uuid;
   friday date := current_date + ((5 - extract(isodow from current_date)::int + 7) % 7);
   this_month date := date_trunc('month', current_date)::date;
   last_month date := (date_trunc('month', current_date) - interval '1 month')::date;
@@ -166,6 +166,57 @@ begin
   perform public.create_event(h, 'Aircon servicing',
     (current_date + 12)::timestamp at time zone 'Asia/Kuala_Lumpur', ((current_date + 12) + time '23:59') at time zone 'Asia/Kuala_Lumpur',
     true, 'maintenance', 'All three units. Technician comes between 9am and 1pm.', null, 'none', 1, null, 1440);
+
+  -- Notice board.
+  perform set_config('request.jwt.claim.sub', ua::text, true);
+  nt := public.post_announcement(h, 'House rules', E'1. Quiet after 11pm on weeknights.\n2. Overnight guests: give everyone a heads-up here first.\n3. Label your food in the fridge; unlabelled = shared.\n4. Last one out locks the grille.', true, false);
+  perform set_config('request.jwt.claim.sub', ub::text, true);
+  perform public.mark_announcements_read(h, array[nt]);
+  perform set_config('request.jwt.claim.sub', uc::text, true);
+  perform public.mark_announcements_read(h, array[nt]);
+  perform set_config('request.jwt.claim.sub', ub::text, true);
+  nt := public.post_announcement(h, 'Water cut this Saturday', 'Air Selangor maintenance from 9am to 5pm. Fill a few buckets on Friday night. They''re in the store room.', false, true);
+  perform set_config('request.jwt.claim.sub', ua::text, true);
+  perform public.mark_announcements_read(h, array[nt]);
+  perform public.add_comment(h, 'announcement', nt, 'Thanks! I''ll be out most of the day anyway.');
+  perform set_config('request.jwt.claim.sub', uc::text, true);
+  perform public.post_announcement(h, 'Parcel for Ben at the guardhouse', 'Shopee parcel arrived this afternoon. The guard needs your IC to release it.', false, false);
+
+  -- Repairs.
+  perform set_config('request.jwt.claim.sub', ua::text, true);
+  iss := public.report_issue(h, 'Kitchen tap dripping', 'Drips all night even when fully closed.', 'plumbing', 'Kitchen', 'high', 'household', mb);
+  perform set_config('request.jwt.claim.sub', ub::text, true);
+  perform public.update_issue(iss, 'Kitchen tap dripping', 'Drips all night even when fully closed.', 'plumbing', 'Kitchen', 'high', 'household', mb,
+    'Ah Seng Plumbing', '+60 12-888 1234', ((current_date + 3) + time '10:00') at time zone 'Asia/Kuala_Lumpur', 120.00);
+  perform public.add_comment(h, 'maintenance', iss, 'He quoted RM120 including a new cartridge. Booked for 10am.');
+  perform set_config('request.jwt.claim.sub', uc::text, true);
+  iss := public.report_issue(h, 'Aircon in Chloe’s room not cooling', 'Blows air but it’s warm.', 'aircon', 'Chloe’s room', 'medium', 'landlord', mc);
+  perform public.set_issue_status(iss, 'waiting', 'Landlord says his technician can come next week', null);
+  perform set_config('request.jwt.claim.sub', ua::text, true);
+  iss := public.report_issue(h, 'Bathroom door handle broken', 'Came off in my hand.', 'structure', 'Common bathroom', 'medium', 'household', ma);
+  perform public.set_issue_status(iss, 'resolved', 'Bought and fitted a new handle from Mr DIY', 45.00);
+  select id into cat_equip from public.expense_categories where household_id = h and name = 'Repairs';
+  perform public.record_maintenance_expense(iss, cat_equip, ma, 45.00, current_date - 5, 'equal', array[ma, mb, mc], null, 'demo-door-handle');
+
+  -- Remarks.
+  perform set_config('request.jwt.claim.sub', uc::text, true);
+  rk := public.create_remark(h, 'complaint', 'Dishes left in the sink overnight', 'Most mornings the sink is full and I can''t make breakfast.');
+  perform set_config('request.jwt.claim.sub', ub::text, true);
+  perform public.add_comment(h, 'remark', rk, 'Guilty, sorry. Late shifts this week. Will soak and wash before bed.');
+  perform public.set_remark_status(rk, 'discussing', null);
+  perform set_config('request.jwt.claim.sub', ua::text, true);
+  perform public.add_comment(h, 'remark', rk, 'Maybe a rule: dishes done the same night? We could add it to the house rules.');
+  perform set_config('request.jwt.claim.sub', ub::text, true);
+  rk := public.create_remark(h, 'suggestion', 'Get a shoe rack for the entrance', 'Shoes everywhere at the door.');
+  perform set_config('request.jwt.claim.sub', ua::text, true);
+  perform public.set_remark_status(rk, 'resolved', 'Aiman buys one from IKEA this weekend and adds it as a shared expense.');
+  rk := public.create_remark(h, 'suggestion', 'Clean the aircon filters every month', 'They were filthy last time and the units smell.');
+  perform set_config('request.jwt.claim.sub', uc::text, true);
+  perform public.convert_remark_to_chore(rk, 'Clean the aircon filters', mc, current_date + 6, 'living_room', 'medium');
+  perform set_config('request.jwt.claim.sub', ub::text, true);
+  rk := public.create_remark(h, 'complaint', 'Shower drain is really slow', 'Water pools for ages after a shower.');
+  perform set_config('request.jwt.claim.sub', ua::text, true);
+  perform public.convert_remark_to_issue(rk, 'Blocked shower drain', 'plumbing', 'Common bathroom', 'high', 'undecided');
 
   perform set_config('request.jwt.claim.sub', '', true);
   raise notice 'Demo house created: %', h;
