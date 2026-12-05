@@ -49,7 +49,7 @@ export function HouseholdProvider({ children }: { children: ReactNode }) {
         supabase.from('household_settings').select('*').eq('household_id', householdId).maybeSingle().then(unwrap<HouseholdSettings | null>),
         supabase
           .from('household_members')
-          .select('*, profile:profiles(id,email,full_name,display_name,phone)')
+          .select('*, profile:profiles!household_members_user_id_fkey(id,email,full_name,display_name,phone)')
           .eq('household_id', householdId)
           .order('sort_order')
           .then(unwrap<Member[]>),

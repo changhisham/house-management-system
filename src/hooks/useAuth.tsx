@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
 import type { Session } from '@supabase/supabase-js'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { isSessionError } from '@/lib/errors'
 import { supabase, unwrap } from '@/lib/supabase'
 import type { Profile } from '@/lib/types'
 
@@ -20,15 +21,32 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const qc = useQueryClient()
 
   useEffect(() => {
-    supabase.auth.getSession().then(({ data }) => {
-      setSession(data.session)
-      setSessionLoading(false)
-    })
+    let cancelled = false
+    ;(async () => {
+      const { data, error } = await supabase.auth.getSession()
+      let s = data.session
+      // A session stored in the browser may belong to an account that no longer
+      // exists, or have a refresh token the server has revoked. Check it with the
+      // server once; if it's dead, clear it so the user lands on the sign-in page.
+      if (error && isSessionError(error)) s = null
+      if (s && navigator.onLine) {
+        const check = await supabase.auth.getUser()
+        if (check.error && (isSessionError(check.error) || check.error.status === 401 || check.error.status === 403)) s = null
+      }
+      if (!s && data.session) await supabase.auth.signOut({ scope: 'local' })
+      if (!cancelled) {
+        setSession(s)
+        setSessionLoading(false)
+      }
+    })()
     const { data: sub } = supabase.auth.onAuthStateChange((_event, s) => {
       setSession(s)
       if (!s) qc.clear()
     })
-    return () => sub.subscription.unsubscribe()
+    return () => {
+      cancelled = true
+      sub.subscription.unsubscribe()
+    }
   }, [qc])
 
   const userId = session?.user.id

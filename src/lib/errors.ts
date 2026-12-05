@@ -46,3 +46,17 @@ export function friendlyError(err: unknown): string {
   if (err instanceof Error && err.message && !('code' in (err as object))) return err.message
   return 'Something went wrong. Please try again.'
 }
+
+/**
+ * True when an error means the stored login is no longer valid: the refresh
+ * token was rejected, the token expired and can't be renewed, or the account
+ * behind it no longer exists. The right response is to sign in again.
+ */
+export function isSessionError(err: unknown): boolean {
+  if (!err || typeof err !== 'object') return false
+  const e = err as ApiError & { name?: string; __isAuthError?: boolean }
+  if (e.name === 'AuthSessionMissingError') return true
+  if (e.code === 'PGRST301' || e.code === 'PGRST302' || e.code === 'PGRST303' || e.code === 'refresh_token_not_found' || e.code === 'user_not_found' || e.code === 'session_not_found' || e.code === 'bad_jwt') return true
+  const msg = e.message ?? ''
+  return /refresh token|jwt expired|invalid jwt|user from sub claim|session.*(not found|missing)/i.test(msg)
+}
