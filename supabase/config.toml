@@ -30,7 +30,7 @@ enable_refresh_token_rotation = true
 # Invite-only: no public self-registration.
 enable_signup = true
 enable_anonymous_sign_ins = false
-minimum_password_length = 6
+minimum_password_length = 8
 
 [auth.email]
 enabled = true

@@ -57,7 +57,7 @@ A strict Content-Security-Policy (scripts only from the app's origin, network on
 
 These live outside the repo:
 
-1. **Authentication → Sign In / Providers → Email:** keep *Confirm email* on, and turn on **leaked password protection**. Set the minimum password length to 6 (the app's forms require 6 characters with a letter and a number).
+1. **Authentication → Sign In / Providers → Email:** keep *Confirm email* on, and turn on **leaked password protection**. Set the minimum password length to 8 (the app's forms require 8 characters with a letter and a number).
 2. **Authentication → URL Configuration:** set the Site URL to the production domain, and list only your own domains under Redirect URLs.
 3. **Authentication → Rate limits:** keep the defaults or tighten them.
 4. Run **Advisors → Security** after each deploy. Expected warnings: the signed-in RPCs are callable by `authenticated` (by design, since they check membership inside), and `invitation_preview` is callable by `anon`.

@@ -51,7 +51,7 @@ function safeNext(next: string | null): string {
 
 const passwordRules = z
   .string()
-  .min(6, 'Use at least 6 characters')
+  .min(8, 'Use at least 8 characters')
   .regex(/[A-Za-z]/, 'Include a letter')
   .regex(/\d/, 'Include a number')
 
@@ -200,7 +200,7 @@ export function SignupPage() {
           <Label htmlFor="password">Password</Label>
           <IconInput icon={Lock} id="password" type="password" autoComplete="new-password" {...form.register('password')} />
           <FieldError msg={form.formState.errors.password?.message ?? undefined} />
-          {!form.formState.errors.password && <p className="text-xs text-muted-foreground">At least 6 characters, with a letter and a number.</p>}
+          {!form.formState.errors.password && <p className="text-xs text-muted-foreground">At least 8 characters, with a letter and a number.</p>}
         </div>
         <div className="space-y-1.5">
           <Label htmlFor="confirm">Confirm password</Label>
