@@ -44,7 +44,8 @@ createRoot(document.getElementById('root')!).render(
             <HouseholdProvider>
               <TooltipProvider>
                 <App />
-                <Toaster richColors closeButton position="top-right" />
+                {/* Below the header and clear of the iPhone status bar / Dynamic Island (safe area). */}
+                <Toaster richColors closeButton position="top-right" offset={{ top: "calc(env(safe-area-inset-top, 0px) + 68px)" }} mobileOffset={{ top: "calc(env(safe-area-inset-top, 0px) + 64px)", left: 12, right: 12 }} />
               </TooltipProvider>
             </HouseholdProvider>
           </AuthProvider>
