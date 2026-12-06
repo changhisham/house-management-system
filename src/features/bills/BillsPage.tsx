@@ -11,8 +11,10 @@ import { useOnline } from '@/hooks/useOnline'
 import { daysUntil, formatDate, formatPeriod } from '@/lib/dates'
 import { toCents } from '@/lib/money'
 import type { Bill } from '@/lib/types'
-import { useBills } from '@/features/finance/api'
+import { useAwaitingRuns, useBills } from '@/features/finance/api'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { BillForm } from './BillForm'
+import { BillsToEnter, RepeatingBills } from './Recurring'
 
 export function dueLabel(b: Pick<Bill, 'due_date' | 'status'>) {
   if (b.status !== 'unpaid' || !b.due_date) return null
@@ -30,6 +32,8 @@ export default function BillsPage() {
   const online = useOnline()
   const [params, setParams] = useSearchParams()
   const [open, setOpen] = useState(false)
+  const awaiting = useAwaitingRuns()
+  const tab = params.get('tab') === 'repeating' ? 'repeating' : 'bills'
 
   useEffect(() => {
     if (params.get('new') === '1') {
@@ -92,6 +96,14 @@ export default function BillsPage() {
         <StatCard label="Overdue" value={stats.overdue} hint={stats.overdue ? 'Pay these first' : 'Nothing overdue'} icon={AlertCircle} tone={stats.overdue ? 'red' : 'green'} />
         <StatCard label="Owed back to payers" value={<Money cents={stats.owedCents} />} hint="From paid bills" icon={CalendarClock} tone="blue" />
       </div>
+      <Tabs value={tab} onValueChange={(t) => setParams(t === 'bills' ? {} : { tab: t }, { replace: true })}>
+        <TabsList className="mb-5">
+          <TabsTrigger value="bills">Bills</TabsTrigger>
+          <TabsTrigger value="repeating">Repeating{awaiting.data?.length ? ` · ${awaiting.data.length} to enter` : ''}</TabsTrigger>
+        </TabsList>
+        <TabsContent value="repeating"><RepeatingBills /></TabsContent>
+        <TabsContent value="bills" className="space-y-6">
+      <BillsToEnter compact />
       <DataTable
         data={bills.data}
         isLoading={bills.isLoading}
@@ -111,11 +123,13 @@ export default function BillsPage() {
           <EmptyState
             icon={Receipt}
             title="No bills yet"
-            description="Add your first utility bill — TNB, water, internet or sewerage."
+            description="Add your first utility bill: TNB, water, internet or sewerage. Bills that come every month can repeat automatically (Repeating tab)."
             action={<Button onClick={() => setOpen(true)} disabled={!online}><Plus /> Add bill</Button>}
           />
         }
       />
+        </TabsContent>
+      </Tabs>
       <BillForm open={open} onOpenChange={setOpen} onSaved={(id) => navigate(`/bills/${id}`)} />
     </>
   )

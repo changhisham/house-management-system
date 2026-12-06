@@ -5,6 +5,8 @@ import { Archive, ArchiveRestore, Check, Loader2, LogOut, Monitor, Moon, Plus, S
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
+import { Switch } from '@/components/ui/switch'
+import { formatMoney, toCents } from '@/lib/money'
 import { Tabs, TabsContent, TabsTrigger } from '@/components/ui/tabs'
 import { ScrollTabsList } from '@/components/common/ScrollTabsList'
 import { ConfirmDialog } from '@/components/common/ConfirmDialog'
@@ -139,16 +141,20 @@ function HouseholdSettingsTab() {
 }
 
 function MoneySettings() {
-  const { settings, householdId, isOwner, refetch } = useHousehold()
+  const { settings, householdId, isOwner, refetch, members, memberName } = useHousehold()
   const online = useOnline()
-  const [s, setS] = useState({ rent_due_day: '1', default_split_method: 'equal' })
+  const navigate = useNavigate()
+  const [s, setS] = useState({ rent_due_day: '1', default_split_method: 'equal', auto_rent: false, collector: '' })
   useEffect(() => {
-    if (settings) setS({ rent_due_day: String(settings.rent_due_day), default_split_method: settings.default_split_method })
+    if (settings) setS({ rent_due_day: String(settings.rent_due_day), default_split_method: settings.default_split_method, auto_rent: settings.auto_rent, collector: settings.rent_collector_member_id ?? '' })
   }, [settings])
+  const sharers = members.filter((m) => toCents(m.default_rent_contribution) > 0)
+  const totalCents = sharers.reduce((a, m) => a + toCents(m.default_rent_contribution), 0)
+  const autoProblem = s.auto_rent ? (!s.collector ? 'Choose who collects the rent.' : totalCents === 0 ? 'Set everyone’s usual rent share on the Housemates page first.' : null) : null
   const due = Number(s.rent_due_day)
   const invalid = !Number.isInteger(due) || due < 1 || due > 28
   const save = useMut(
-    async () => unwrap(await supabase.from('household_settings').update({ rent_due_day: due, default_split_method: s.default_split_method }).eq('household_id', householdId)),
+    async () => unwrap(await supabase.from('household_settings').update({ rent_due_day: due, default_split_method: s.default_split_method, auto_rent: s.auto_rent, rent_collector_member_id: s.collector || null }).eq('household_id', householdId)),
     { success: 'Settings saved', invalidate: [['household']], onSuccess: refetch },
   )
   return (
@@ -157,8 +163,33 @@ function MoneySettings() {
       <Field label="Default split for bills & expenses">
         <OptionSelect options={[{ value: 'equal', label: 'Equally' }, { value: 'percentage', label: 'By percentage' }, { value: 'custom', label: 'Custom amounts' }]} value={s.default_split_method} onChange={(v) => isOwner && setS({ ...s, default_split_method: v })} />
       </Field>
+      <div className="space-y-3 rounded-lg border p-3">
+        <label className="flex cursor-pointer items-center justify-between gap-3">
+          <span>
+            <span className="block text-sm font-medium">Set up each month’s rent automatically</span>
+            <span className="block text-xs text-muted-foreground">On the 1st, from everyone’s usual share. A month you void isn’t recreated.</span>
+          </span>
+          <Switch checked={s.auto_rent} disabled={!isOwner} onCheckedChange={(c) => setS({ ...s, auto_rent: c })} />
+        </label>
+        {s.auto_rent && (
+          <>
+            <Field label="Who collects the rent and pays the landlord?">
+              <OptionSelect options={members.map((x) => ({ value: x.id, label: memberName(x.id) }))} value={s.collector} placeholder="Choose a housemate" onChange={(v) => isOwner && setS({ ...s, collector: v })} />
+            </Field>
+            <div className="rounded-md bg-muted/40 p-2.5 text-xs">
+              {totalCents > 0 ? (
+                <>Monthly total <strong className="text-foreground">{formatMoney(totalCents)}</strong>: {sharers.map((x) => memberName(x.id) + ' ' + formatMoney(toCents(x.default_rent_contribution))).join(' · ')}</>
+              ) : (
+                <>Nobody has a usual rent share yet.</>
+              )}{' '}
+              <button type="button" className="text-primary hover:underline" onClick={() => navigate('/members')}>Edit shares</button>
+            </div>
+            {autoProblem && <p className="text-xs text-warning">{autoProblem}</p>}
+          </>
+        )}
+      </div>
       {isOwner ? (
-        <Button className="self-start" onClick={() => save.mutate(undefined)} disabled={!online || save.isPending || invalid}>{save.isPending && <Loader2 className="animate-spin" />} Save</Button>
+        <Button className="self-start" onClick={() => save.mutate(undefined)} disabled={!online || save.isPending || invalid || Boolean(autoProblem)}>{save.isPending && <Loader2 className="animate-spin" />} Save</Button>
       ) : (
         <p className="text-xs text-muted-foreground">Only the house owner can change these.</p>
       )}

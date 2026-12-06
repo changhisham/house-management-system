@@ -53,7 +53,7 @@ export function choreDueIn(c: Pick<Chore, 'status' | 'due_date'>) {
 }
 
 /**
- * Brings rotations up to date (creates turns that are now due). Runs once
+ * Brings rotations, repeating bills and automatic rent up to date. Runs once
  * when the app opens and then every 30 minutes while it stays open.
  */
 export function useChoreSync() {
@@ -65,10 +65,18 @@ export function useChoreSync() {
     enabled: Boolean(householdId) && online,
     staleTime: 30 * 60_000,
     refetchInterval: 30 * 60_000,
-    queryFn: () => rpc<number>('sync_chores', { p_household: householdId }),
+    // Chore turns, repeating bills and automatic rent months, all brought up to date.
+    queryFn: async () => {
+      const [turns, money] = await Promise.all([
+        rpc<number>('sync_chores', { p_household: householdId }),
+        rpc<{ bills_created: number; bills_to_enter: number; rent_created: boolean }>('sync_household', { p_household: householdId }),
+      ])
+      return { turns, money: money.bills_created + money.bills_to_enter + (money.rent_created ? 1 : 0) }
+    },
   })
   useEffect(() => {
-    if (q.data && q.data > 0) void qc.invalidateQueries({ queryKey: ['house', householdId] })
+    if (q.data?.turns) void qc.invalidateQueries({ queryKey: ['house', householdId] })
+    if (q.data?.money) void qc.invalidateQueries({ queryKey: ['finance', householdId] })
   }, [q.data, q.dataUpdatedAt, qc, householdId])
 }
 

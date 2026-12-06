@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useParams } from 'react-router-dom'
-import { Ban, CheckCircle2, Loader2, Pencil } from 'lucide-react'
+import { Ban, CheckCircle2, Loader2, Pencil, Repeat } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
@@ -19,6 +19,7 @@ import { Field, MemberSelect, OptionSelect, VoidDialog } from '@/features/financ
 import { ObligationList } from '@/features/finance/ObligationList'
 import { TransferDialog, type TransferPreset } from '@/features/finance/TransferDialog'
 import { BillForm } from './BillForm'
+import { RecurringBillForm } from './Recurring'
 import { dueLabel } from './BillsPage'
 
 export default function BillDetailPage() {
@@ -31,6 +32,7 @@ export default function BillDetailPage() {
   const [edit, setEdit] = useState(false)
   const [voiding, setVoiding] = useState(false)
   const [paying, setPaying] = useState(false)
+  const [repeating, setRepeating] = useState(false)
   const [repay, setRepay] = useState<TransferPreset | undefined>()
   const voidBill = useFinanceRpc('void_bill', 'Bill voided')
 
@@ -57,6 +59,9 @@ export default function BillDetailPage() {
               )}
               <Button variant="outline" onClick={() => setEdit(true)} disabled={!online || splits.isLoading}>
                 <Pencil /> Edit
+              </Button>
+              <Button variant="outline" onClick={() => setRepeating(true)} disabled={!online || splits.isLoading}>
+                <Repeat /> Repeat monthly
               </Button>
               <Button variant="outline" onClick={() => setVoiding(true)} disabled={!online}>
                 <Ban /> Void
@@ -131,6 +136,19 @@ export default function BillDetailPage() {
       </div>
 
       <BillForm open={edit} onOpenChange={setEdit} bill={b} splits={splits.data} />
+      <RecurringBillForm
+        open={repeating}
+        onOpenChange={setRepeating}
+        prefill={{
+          category_id: b.category_id,
+          // "TNB November 2026" -> "TNB"
+          title: b.title.replace(/\s+(January|February|March|April|May|June|July|August|September|October|November|December)(\s+\d{4})?$/i, '').trim(),
+          provider: b.provider,
+          amount: String(b.amount),
+          split_method: b.split_method,
+          split: splits.data,
+        }}
+      />
       <MarkPaidDialog open={paying} onOpenChange={setPaying} billId={b.id} members={members} defaultPayer={me?.id ?? ''} />
       <VoidDialog
         open={voiding}

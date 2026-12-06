@@ -49,7 +49,7 @@ describe('security audit', () => {
 
   it('internal helpers (triggers, notify, turn generation, push) are not callable by users', async () => {
     const internal = ['notify', 'dispatch_push', 'generate_rotation_turns', 'actor_member', 'everyone', 'log_activity', 'create_obligation',
-      'reverse_obligation', 'allocate_transfer', 'insert_transfer', 'lock_pair', 'seed_household_defaults', 'on_member_left', 'guard_financial_row', 'mfa_satisfied', 'require_mfa']
+      'reverse_obligation', 'allocate_transfer', 'insert_transfer', 'lock_pair', 'seed_household_defaults', 'on_member_left', 'guard_financial_row', 'mfa_satisfied', 'require_mfa', 'sync_household_at', 'run_recurring_bill', 'validate_recurring']
     const callable = await q<{ f: string }>(`select distinct p.proname f from pg_proc p join pg_namespace n on n.oid = p.pronamespace
       where n.nspname = 'public' and p.proname = any (array['${internal.join("','")}']) and has_function_privilege('authenticated', p.oid, 'execute')`)
     expect(callable.map((r) => r.f)).toEqual([])

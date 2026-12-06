@@ -22,6 +22,7 @@ import { isOpen, useChores, useEvents } from '@/features/chores/api'
 import { ChoreRow, useQuickDone } from '@/features/chores/ChoreParts'
 import { EVENT_CATEGORIES, eventTime } from '@/features/calendar/items'
 import { ReminderList } from '@/features/reminders/RemindersBell'
+import { BillsToEnter } from '@/features/bills/Recurring'
 import { useReminders } from '@/features/reminders/useReminders'
 import { useAnnouncements } from '@/features/house/api'
 import { formatRelative } from '@/lib/dates'
@@ -164,6 +165,8 @@ export default function DashboardPage() {
               </ul>
             )}
           </Section>
+
+          <BillsToEnter compact />
 
           <Section title="My chores" actions={<Button size="sm" variant="ghost" asChild><Link to="/chores">All chores <ArrowRight /></Link></Button>}>
             {chores.isLoading ? (

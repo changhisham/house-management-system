@@ -145,3 +145,16 @@ export const sourceLabel: Record<string, string> = {
 
 export const sourcePath = (o: Pick<Obligation, 'source_type' | 'source_id'>) =>
   o.source_type === 'bill' ? `/bills/${o.source_id}` : o.source_type === 'expense' ? `/expenses/${o.source_id}` : o.source_type === 'rent' ? `/rent/${o.source_id}` : null
+
+// ---------- repeating bills ----------
+
+export function useRecurringBills() {
+  const key = useFinanceKey()
+  return useRows<import('@/lib/types').RecurringBill>([...key, 'recurring'], () => supabase.from('v_recurring_bills').select('*').eq('household_id', key[1]).order('is_active', { ascending: false }).order('title'), Boolean(key[1]))
+}
+
+/** Months of varying bills waiting for someone to enter the amount. */
+export function useAwaitingRuns() {
+  const key = useFinanceKey()
+  return useRows<import('@/lib/types').RecurringRun>([...key, 'recurring-awaiting'], () => supabase.from('recurring_bill_runs').select('*').eq('household_id', key[1]).eq('status', 'awaiting').order('period_month'), Boolean(key[1]))
+}

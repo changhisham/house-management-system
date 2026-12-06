@@ -26,6 +26,8 @@ export interface HouseholdSettings {
   reminder_days_before: number
   week_starts_on: number
   chore_reminder_days: number
+  auto_rent: boolean
+  rent_collector_member_id: string | null
 }
 
 export interface Member {
@@ -518,4 +520,39 @@ export interface AppNotification {
 export interface NotificationPrefs {
   muted?: NotificationCategory[]
   push_off?: NotificationCategory[]
+}
+
+// ---------- repeating bills ----------
+
+export interface RecurringBill {
+  id: string
+  household_id: string
+  category_id: string
+  title: string
+  provider: string | null
+  amount: Numeric | null
+  split_method: SplitMethodName
+  members: string[]
+  split_values: number[] | null
+  due_day: number
+  next_month: string
+  is_active: boolean
+  notes: string | null
+  created_by: string | null
+  created_at: string
+  category_name: string
+  category_color: string
+  awaiting_count: number
+  last_created_month: string | null
+}
+
+export interface RecurringRun {
+  id: string
+  household_id: string
+  recurring_bill_id: string
+  period_month: string
+  status: 'created' | 'awaiting' | 'skipped'
+  bill_id: string | null
+  note: string | null
+  created_at: string
 }

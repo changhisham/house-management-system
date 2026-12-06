@@ -11,7 +11,7 @@ import { daysUntil, formatDate, toISODate } from '@/lib/dates'
 import { formatMoney, toCents } from '@/lib/money'
 import { expandOccurrences } from '@/lib/recurrence'
 import { isOpen, useChores, useEvents } from '@/features/chores/api'
-import { useBills, useObligations, useRentPeriods } from '@/features/finance/api'
+import { useAwaitingRuns, useBills, useObligations, useRecurringBills, useRentPeriods } from '@/features/finance/api'
 import { monthLabel } from '@/features/rent/RentPage'
 import { isIssueOpen, useAnnouncements, useIssues } from '@/features/house/api'
 import { useInventory } from '@/features/inventory/api'
@@ -45,6 +45,8 @@ export function useReminders() {
   const issues = useIssues()
   const notices = useAnnouncements()
   const items = useInventory()
+  const awaiting = useAwaitingRuns()
+  const repeating = useRecurringBills()
   const { householdId } = useHousehold()
   const expiring = useRows<Pick<DocumentRow, 'id' | 'title' | 'expires_on'>>(['documents', householdId, 'expiring'], () => supabase.from('documents').select('id,title,expires_on').eq('household_id', householdId).is('deleted_at', null).not('expires_on', 'is', null), Boolean(householdId))
 
@@ -113,9 +115,13 @@ export function useReminders() {
       if (d > 60 || d < -30) continue
       out.push({ key: `doc:${doc.id}`, kind: 'document', tone: d < 0 ? 'overdue' : d <= 7 ? 'today' : 'soon', title: `${doc.title} ${d < 0 ? 'has expired' : 'expires soon'}`, detail: d < 0 ? `Expired ${formatDate(doc.expires_on, 'd MMM yyyy')}` : `On ${formatDate(doc.expires_on, 'd MMM yyyy')} (in ${d} day${d === 1 ? '' : 's'})`, to: '/documents', sort: doc.expires_on! })
     }
+    const names = new Map((repeating.data ?? []).map((t) => [t.id, t.title]))
+    for (const r of awaiting.data ?? []) {
+      out.push({ key: `enter:${r.id}`, kind: 'bill', tone: 'today', title: `Enter this month’s ${names.get(r.recurring_bill_id) ?? 'bill'}`, detail: r.note ?? `${format(new Date(`${r.period_month}T00:00:00`), 'MMMM yyyy')} · add the amount when it arrives`, to: '/bills?tab=repeating', sort: r.period_month })
+    }
     const rank = { overdue: 0, today: 1, soon: 2 }
     return out.sort((a, b) => rank[a.tone] - rank[b.tone] || a.sort.localeCompare(b.sort))
-  }, [me, settings, chores.data, bills.data, rent.data, owed.data, events.data, issues.data, notices.data, items.data, expiring.data, memberName])
+  }, [me, settings, chores.data, bills.data, rent.data, owed.data, events.data, issues.data, notices.data, items.data, expiring.data, awaiting.data, repeating.data, memberName])
 
   return { reminders, isLoading: chores.isLoading || bills.isLoading || rent.isLoading || owed.isLoading || events.isLoading || issues.isLoading || notices.isLoading }
 }
