@@ -46,6 +46,40 @@ describe('household creation & invitations', () => {
   })
 })
 
+describe('reissuing an invitation', () => {
+  const tokenOf = (inv: unknown) => String(inv).replace(/^\(|\)$/g, '').split(',')
+  it('changes the email: the old link dies and the new one works for the new email only', async () => {
+    const [id, oldToken] = tokenOf(await call(db, h.users.aiman, 'create_invitation', { p_household: h.householdId, p_email: 'alif@example.com' }))
+    const [, newToken] = tokenOf(await call(db, h.users.aiman, 'reissue_invitation', { p_invitation: id, p_email: 'Indera@Example.com' }))
+    expect(newToken).not.toBe(oldToken)
+    const indera = await createUser(db, 'indera@example.com', 'Indera')
+    await rejects(call(db, indera, 'accept_invitation', { p_token: oldToken }), /cancelled/)
+    const alif = await createUser(db, 'alif@example.com', 'Alif')
+    await rejects(call(db, alif, 'accept_invitation', { p_token: newToken }), /sent to indera@example.com/)
+    expect(await call(db, indera, 'accept_invitation', { p_token: newToken })).toBe(h.householdId)
+  })
+
+  it('gets a fresh link for the same email, since sent links are never stored', async () => {
+    const [id, oldToken] = tokenOf(await call(db, h.users.aiman, 'create_invitation', { p_household: h.householdId, p_email: 'gail@example.com' }))
+    const [newId, newToken] = tokenOf(await call(db, h.users.aiman, 'reissue_invitation', { p_invitation: id }))
+    expect(newId).not.toBe(id)
+    const pending = await rows<{ email: string }>(db, h.users.aiman, `select email from household_invitations where household_id = $1 and email = 'gail@example.com' and revoked_at is null and accepted_at is null`, [h.householdId])
+    expect(pending).toHaveLength(1)
+    const gail = await createUser(db, 'gail@example.com', 'Gail')
+    await rejects(call(db, gail, 'accept_invitation', { p_token: oldToken }), /cancelled/)
+    expect(await call(db, gail, 'accept_invitation', { p_token: newToken })).toBe(h.householdId)
+  })
+
+  it('changes nothing if the new email is invalid, and only the owner can do it', async () => {
+    const [id, token] = tokenOf(await call(db, h.users.aiman, 'create_invitation', { p_household: h.householdId, p_email: 'hana@example.com' }))
+    await rejects(call(db, h.users.aiman, 'reissue_invitation', { p_invitation: id, p_email: 'not-an-email' }), /valid email/)
+    await rejects(call(db, h.users.ben, 'reissue_invitation', { p_invitation: id }), /Only the household owner/)
+    const hana = await createUser(db, 'hana@example.com', 'Hana')
+    expect(await call(db, hana, 'accept_invitation', { p_token: token })).toBe(h.householdId)
+    await rejects(call(db, h.users.aiman, 'reissue_invitation', { p_invitation: id }), /already been used/)
+  })
+})
+
 describe('household isolation (RLS)', () => {
   it('members cannot see another household or its people', async () => {
     const hs = await rows(db, h.users.ben, `select id from households`)

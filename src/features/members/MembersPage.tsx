@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Check, Copy, Crown, Loader2, Mail, MessageCircle, MoreVertical, Pencil, Phone, Send, UserMinus, UserPlus, X } from 'lucide-react'
+import { Check, Copy, Crown, Link2, Loader2, Mail, MessageCircle, MoreVertical, Pencil, Phone, Send, UserMinus, UserPlus, X } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
@@ -28,6 +28,7 @@ export default function MembersPage() {
   const [editing, setEditing] = useState<Member | null>(null)
   const [removing, setRemoving] = useState<Member | null>(null)
   const [promoting, setPromoting] = useState<Member | null>(null)
+  const [reissue, setReissue] = useState<{ invitation: Invitation; mode: 'link' | 'email' } | null>(null)
   const invitations = useRows<Invitation>(['invitations', householdId], () =>
     supabase.from('household_invitations').select('id,household_id,email,role,expires_at,invited_by,accepted_at,revoked_at,created_at').eq('household_id', householdId).is('accepted_at', null).is('revoked_at', null).order('created_at', { ascending: false }),
     Boolean(householdId),
@@ -90,7 +91,7 @@ export default function MembersPage() {
       {totalRent > 0 && <p className="mt-3 text-xs text-muted-foreground">Usual rent shares add up to <Money cents={totalRent} />. They pre-fill each new rent month; past months keep their own snapshot.</p>}
 
       {isOwner && (
-        <Section title="Pending invitations" description="Links expire after 7 days. Sending a new one cancels the old link.">
+        <Section title="Pending invitations" description="Links expire after 7 days and aren’t stored. Lost one? Get a new link. Wrong address? Change the email.">
           {invitations.isLoading ? (
             <LoadingState rows={1} />
           ) : !invitations.data?.length ? (
@@ -107,7 +108,11 @@ export default function MembersPage() {
                       <p className="text-xs text-muted-foreground">Sent {formatRelative(i.created_at)} · {expired ? 'expired' : `expires ${formatDate(i.expires_at)}`}</p>
                     </div>
                     <StatusBadge status={expired ? 'expired' : 'pending'} />
-                    <Button size="sm" variant="ghost" disabled={!online || revoke.isPending} onClick={() => revoke.mutate(i.id)}><X /> Cancel</Button>
+                    <div className="flex flex-wrap gap-1">
+                      <Button size="sm" variant="ghost" disabled={!online} onClick={() => setReissue({ invitation: i, mode: 'link' })}><Link2 /> Get new link</Button>
+                      <Button size="sm" variant="ghost" disabled={!online} onClick={() => setReissue({ invitation: i, mode: 'email' })}><Pencil /> Change email</Button>
+                      <Button size="sm" variant="ghost" disabled={!online || revoke.isPending} onClick={() => revoke.mutate(i.id)}><X /> Cancel</Button>
+                    </div>
                   </li>
                 )
               })}
@@ -149,15 +154,108 @@ export default function MembersPage() {
         confirmLabel="Transfer ownership"
         onConfirm={() => transfer.mutateAsync(promoting!.id)}
       />
+      <ReissueDialog invitation={reissue?.invitation ?? null} mode={reissue?.mode ?? 'link'} onClose={() => setReissue(null)} />
     </>
   )
 }
 
+/** The one-time view of an invite link, with copy / WhatsApp / email. */
+function ShareInviteLink({ link, email }: { link: string; email: string }) {
+  const { household } = useHousehold()
+  const [copied, setCopied] = useState(false)
+  const message = `Join our house "${household?.name}" on HomeBase: ${link}`
+  const copy = async () => {
+    await navigator.clipboard.writeText(link)
+    setCopied(true)
+    toast.success('Link copied')
+  }
+  return (
+    <div className="space-y-3">
+      <div className="flex gap-2">
+        <Input readOnly value={link} onFocus={(e) => e.target.select()} className="font-mono text-xs" />
+        <Button variant="outline" size="icon" onClick={copy} aria-label="Copy link">{copied ? <Check /> : <Copy />}</Button>
+      </div>
+      <div className="grid grid-cols-2 gap-2">
+        <Button asChild variant="outline"><a href={`https://wa.me/?text=${encodeURIComponent(message)}`} target="_blank" rel="noreferrer"><MessageCircle /> WhatsApp</a></Button>
+        <Button asChild variant="outline"><a href={`mailto:${email}?subject=${encodeURIComponent(`Join ${household?.name} on HomeBase`)}&body=${encodeURIComponent(message)}`}><Mail /> Email</a></Button>
+      </div>
+    </div>
+  )
+}
+
+/** New link for a pending invite, optionally to a corrected email. The old link stops working. */
+function ReissueDialog({ invitation, mode, onClose }: { invitation: Invitation | null; mode: 'link' | 'email'; onClose: () => void }) {
+  const { householdId } = useHousehold()
+  const [email, setEmail] = useState('')
+  const [lastId, setLastId] = useState<string | null>(null)
+  const [result, setResult] = useState<{ link: string; email: string } | null>(null)
+  if (invitation && invitation.id !== lastId) {
+    setLastId(invitation.id)
+    setEmail(invitation.email)
+    setResult(null)
+  }
+  const reissue = useMut(
+    async (e: string | null) => {
+      const { data, error } = await supabase.rpc('reissue_invitation', { p_invitation: invitation!.id, p_email: e })
+      if (error) throw error
+      return (data as Array<{ token: string }>)[0]
+    },
+    { invalidate: [['invitations', householdId]] },
+  )
+  const close = () => {
+    setLastId(null)
+    setResult(null)
+    onClose()
+  }
+  const target = email.trim().toLowerCase()
+  const valid = /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(target)
+  const changed = invitation ? target !== invitation.email.toLowerCase() : false
+  const submit = async () => {
+    if (mode === 'email' && (!valid || !changed)) return
+    const r = await reissue.mutateAsync(mode === 'email' ? target : null)
+    setResult({ link: `${window.location.origin}/invite/${r.token}`, email: mode === 'email' ? target : invitation!.email })
+  }
+  return (
+    <Dialog open={Boolean(invitation)} onOpenChange={(o) => !o && !reissue.isPending && close()}>
+      <DialogContent className="sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle>{result ? 'Share the new link' : mode === 'email' ? 'Change the invite email' : 'Get a new invite link'}</DialogTitle>
+          <DialogDescription>
+            {result
+              ? `Send it to ${result.email}. It works once, only for that email, and expires in 7 days. The old link no longer works.`
+              : mode === 'email'
+                ? `The invite to ${invitation?.email} is cancelled and a new link is made for the corrected email. Your housemate must sign in with that email to join.`
+                : `Invite links aren’t stored, so the one you sent to ${invitation?.email} can’t be shown again. This makes a new link and cancels the old one.`}
+          </DialogDescription>
+        </DialogHeader>
+        {result ? (
+          <ShareInviteLink link={result.link} email={result.email} />
+        ) : mode === 'email' ? (
+          <Field label="Correct email" error={email && !valid ? 'Enter a valid email address' : undefined}>
+            <Input type="email" value={email} onChange={(e) => setEmail(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && submit()} autoFocus />
+          </Field>
+        ) : null}
+        <DialogFooter>
+          {result ? (
+            <Button onClick={close}>Done</Button>
+          ) : (
+            <>
+              <Button variant="outline" onClick={close} disabled={reissue.isPending}>Cancel</Button>
+              <Button onClick={submit} disabled={reissue.isPending || (mode === 'email' && (!valid || !changed))}>
+                {reissue.isPending && <Loader2 className="animate-spin" />} {mode === 'email' ? 'Change & create new link' : 'Create new link'}
+              </Button>
+            </>
+          )}
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
 function InviteDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (o: boolean) => void }) {
-  const { household, householdId } = useHousehold()
+  const { householdId } = useHousehold()
   const [email, setEmail] = useState('')
   const [link, setLink] = useState<string | null>(null)
-  const [copied, setCopied] = useState(false)
   const create = useMut(
     async (e: string) => {
       const { data, error } = await supabase.rpc('create_invitation', { p_household: householdId, p_email: e })
@@ -170,7 +268,6 @@ function InviteDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (o:
     if (!o) {
       setEmail('')
       setLink(null)
-      setCopied(false)
     }
     onOpenChange(o)
   }
@@ -179,12 +276,6 @@ function InviteDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (o:
     if (!valid) return
     const r = await create.mutateAsync(email.trim())
     setLink(`${window.location.origin}/invite/${r.token}`)
-  }
-  const message = link ? `Join our house "${household?.name}" on HomeBase: ${link}` : ''
-  const copy = async () => {
-    await navigator.clipboard.writeText(link!)
-    setCopied(true)
-    toast.success('Link copied')
   }
 
   return (
@@ -201,16 +292,7 @@ function InviteDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (o:
             <Input type="email" value={email} onChange={(e) => setEmail(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && submit()} placeholder="friend@example.com" autoFocus />
           </Field>
         ) : (
-          <div className="space-y-3">
-            <div className="flex gap-2">
-              <Input readOnly value={link} onFocus={(e) => e.target.select()} className="font-mono text-xs" />
-              <Button variant="outline" size="icon" onClick={copy} aria-label="Copy link">{copied ? <Check /> : <Copy />}</Button>
-            </div>
-            <div className="grid grid-cols-2 gap-2">
-              <Button asChild variant="outline"><a href={`https://wa.me/?text=${encodeURIComponent(message)}`} target="_blank" rel="noreferrer"><MessageCircle /> WhatsApp</a></Button>
-              <Button asChild variant="outline"><a href={`mailto:${email}?subject=${encodeURIComponent(`Join ${household?.name} on HomeBase`)}&body=${encodeURIComponent(message)}`}><Mail /> Email</a></Button>
-            </div>
-          </div>
+          <ShareInviteLink link={link} email={email.trim()} />
         )}
         <DialogFooter>
           {!link ? (
