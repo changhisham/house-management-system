@@ -13,6 +13,7 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { PageLoading } from '@/components/common/states'
+import { ErrorBoundary } from '@/components/common/ErrorBoundary'
 import { useAuth } from '@/hooks/useAuth'
 import { useOnline } from '@/hooks/useOnline'
 import { memberDisplayName, useHousehold } from '@/hooks/useHousehold'
@@ -252,7 +253,9 @@ export function AppShell() {
             <HouseholdBadge />
           </div>
           <Suspense fallback={<PageLoading />}>
-            <Outlet key={location.pathname.split('/')[1]} />
+            <ErrorBoundary resetKey={location.pathname}>
+              <Outlet key={location.pathname.split('/')[1]} />
+            </ErrorBoundary>
           </Suspense>
         </main>
       </div>

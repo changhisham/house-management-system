@@ -1,6 +1,7 @@
 import { lazy, type ReactNode } from 'react'
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { AppShell } from '@/components/layout/AppShell'
+import { ErrorBoundary } from '@/components/common/ErrorBoundary'
 import { LogoMark } from '@/components/layout/Logo'
 import { EmptyState, ErrorState } from '@/components/common/states'
 import { useAuth } from '@/hooks/useAuth'
@@ -67,6 +68,7 @@ function RequireHousehold({ children }: { children: ReactNode }) {
 export default function App() {
   if (!isSupabaseConfigured) return <MissingConfig />
   return (
+    <ErrorBoundary>
     <Routes>
       <Route path="/login" element={<LoginPage />} />
       <Route path="/signup" element={<SignupPage />} />
@@ -113,5 +115,6 @@ export default function App() {
         <Route path="*" element={<EmptyState title="Page not found" description="The page you’re looking for doesn’t exist." className="mt-10" />} />
       </Route>
     </Routes>
+    </ErrorBoundary>
   )
 }

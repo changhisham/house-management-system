@@ -70,7 +70,11 @@ export function EventForm({ open, onOpenChange, event, defaultDate, onSaved }: {
   const { householdId } = useHousehold()
   const create = useHouseRpc<Record<string, unknown>, string>('create_event', 'Event added to the calendar')
   const update = useHouseRpc<Record<string, unknown>>('update_event', 'Event updated')
-  const form = useForm<In, unknown, z.output<typeof schema>>({ resolver: zodResolver(schema) })
+  // Starting values matter: the form renders (hidden) before it's first opened.
+  const form = useForm<In, unknown, z.output<typeof schema>>({
+    resolver: zodResolver(schema),
+    defaultValues: { title: '', category: 'gathering', all_day: false, start_date: '', start_time: '19:00', end_date: '', end_time: '21:00', location: '', description: '', recurrence: 'none', interval: '1', until: '', remind: '60' },
+  })
 
   useEffect(() => {
     if (!open) return
@@ -149,9 +153,9 @@ export function EventForm({ open, onOpenChange, event, defaultDate, onSaved }: {
             <Field label="Reminder">
               <Controller control={form.control} name="remind" render={({ field }) => <OptionSelect options={EVENT_REMINDERS} value={field.value} onChange={field.onChange} />} />
             </Field>
-            {recurrence !== 'none' && (
+            {recurrence && recurrence !== 'none' && (
               <>
-                <Field label="Every" error={e.interval?.message} hint={`${recurrence === 'daily' ? 'day' : recurrence.replace('ly', '')}(s)`}>
+                <Field label="Every" error={e.interval?.message} hint={`${recurrence === 'daily' ? 'day' : (recurrence ?? '').replace('ly', '')}(s)`}>
                   <Input inputMode="numeric" className="tabular" {...form.register('interval')} />
                 </Field>
                 <Field label="Until (optional)" error={e.until?.message}>
