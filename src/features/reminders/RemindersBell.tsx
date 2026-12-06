@@ -62,7 +62,7 @@ export function RemindersBell() {
           )}
         </Button>
       </PopoverTrigger>
-      <PopoverContent align="end" className="w-[min(24rem,calc(100vw-2rem))] p-2">
+      <PopoverContent align="end" sideOffset={8} collisionPadding={16} className="w-[calc(100vw-2rem)] p-2 sm:w-96">
         <div className="flex items-center justify-between gap-2 px-1 pb-2">
           <Tabs value={tab} onValueChange={(v) => setTab(v as typeof tab)}>
             <TabsList className="h-8">

@@ -5,7 +5,8 @@ import { Archive, ArchiveRestore, Check, Loader2, LogOut, Monitor, Moon, Plus, S
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { Tabs, TabsContent, TabsTrigger } from '@/components/ui/tabs'
+import { ScrollTabsList } from '@/components/common/ScrollTabsList'
 import { ConfirmDialog } from '@/components/common/ConfirmDialog'
 import { PageHeader } from '@/components/common/PageHeader'
 import { useAuth } from '@/hooks/useAuth'
@@ -29,7 +30,7 @@ export default function SettingsPage() {
     <>
       <PageHeader title="Settings" description="Your profile, your house, money, chores and reminders." />
       <Tabs value={tab} onValueChange={(v) => setParams({ tab: v }, { replace: true })}>
-        <TabsList className="mb-5 flex h-auto w-full flex-wrap justify-start sm:w-fit">
+        <ScrollTabsList value={tab} className="mb-5">
           <TabsTrigger value="profile">My profile</TabsTrigger>
           <TabsTrigger value="security">Security</TabsTrigger>
           <TabsTrigger value="household">House</TabsTrigger>
@@ -38,7 +39,7 @@ export default function SettingsPage() {
           <TabsTrigger value="notifications">Notifications</TabsTrigger>
           <TabsTrigger value="categories">Categories</TabsTrigger>
           <TabsTrigger value="appearance">Appearance</TabsTrigger>
-        </TabsList>
+        </ScrollTabsList>
         <TabsContent value="profile"><ProfileSettings /></TabsContent>
         <TabsContent value="security"><SecuritySettings /></TabsContent>
         <TabsContent value="household"><HouseholdSettingsTab /></TabsContent>
