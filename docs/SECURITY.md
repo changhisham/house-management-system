@@ -35,6 +35,12 @@ Other suites cover household isolation for every module, overpayment and duplica
 | An ambiguous PostgREST embed (`household_members` → `profiles` has two foreign keys) made the household fail to load for everyone | Embed names its key; `tests/integration/embeds.test.ts` checks every embed against the schema |
 | A login stored in the browser for a deleted account showed a data error instead of the sign-in page | Dead sessions are detected (startup check and on any request) and signed out locally |
 
+## Accounts and passwords
+
+* **Passwords:** at least 8 characters, with a letter and a number. When someone signs up or sets a new password, the app checks it against Have I Been Pwned using its k-anonymity range API: only the first 5 characters of the password's SHA-1 hash leave the browser, and responses are padded. A password found in a breach is refused. The check fails open (if the service is unreachable, sign-up continues), and it runs in the browser; Supabase's server-side leaked-password check requires the Pro plan.
+* **Two-step login (optional, per person):** authenticator-app codes (TOTP) via Supabase Auth, set up under Settings → Security. Once someone turns it on, the database refuses a password-only (`aal1`) session for all of their household data: `is_household_member`, `is_household_owner`, `require_member`, `shares_household_with`, `is_my_member`, `create_household` and `accept_invitation` all require `aal2` (migration `20261211000001`). Every RLS policy, storage policy and RPC goes through those, so the API can't be used to get around the app's code screen. People who haven't turned it on are unaffected.
+* **Lost authenticator:** whoever administers the Supabase project removes the factor under Authentication → Users, and the person sets it up again.
+
 ## Files
 
 * Private bucket `household-files` (25 MB limit, PDF/images/text/CSV only). Object paths start with the household id and storage policies check membership of that household.

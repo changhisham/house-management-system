@@ -31,12 +31,13 @@ export const memberDisplayName = (m: Member | undefined) =>
   m?.profile ? (m.profile.display_name || m.profile.full_name || m.profile.email.split('@')[0]) : 'Former member'
 
 export function HouseholdProvider({ children }: { children: ReactNode }) {
-  const { session } = useAuth()
+  const { session, needsMfa } = useAuth()
   const userId = session?.user.id
 
   const query = useQuery({
     queryKey: ['household', userId],
-    enabled: Boolean(userId),
+    // Household data stays locked until the two-step code is entered (the database enforces this too).
+    enabled: Boolean(userId) && !needsMfa,
     staleTime: 60_000,
     queryFn: async () => {
       const mine = unwrap<Array<{ household_id: string }>>(

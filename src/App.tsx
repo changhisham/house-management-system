@@ -7,6 +7,7 @@ import { useAuth } from '@/hooks/useAuth'
 import { useHousehold } from '@/hooks/useHousehold'
 import { isSupabaseConfigured } from '@/lib/supabase'
 import { LoginPage, MissingConfig, ResetRequestPage, SignupPage, UpdatePasswordPage } from '@/features/auth/AuthPages'
+import MfaPage from '@/features/auth/MfaPage'
 import { AcceptInvitePage, WelcomePage } from '@/features/onboarding/OnboardingPages'
 
 const DashboardPage = lazy(() => import('@/features/dashboard/DashboardPage'))
@@ -45,10 +46,12 @@ function Splash() {
 }
 
 function RequireAuth({ children }: { children: ReactNode }) {
-  const { session, loading } = useAuth()
+  const { session, loading, needsMfa } = useAuth()
   const location = useLocation()
   if (loading) return <Splash />
-  if (!session) return <Navigate to={`/login?next=${encodeURIComponent(location.pathname + location.search)}`} replace />
+  const here = encodeURIComponent(location.pathname + location.search)
+  if (!session) return <Navigate to={`/login?next=${here}`} replace />
+  if (needsMfa) return <Navigate to={`/auth/mfa?next=${here}`} replace />
   return <>{children}</>
 }
 
@@ -69,6 +72,7 @@ export default function App() {
       <Route path="/signup" element={<SignupPage />} />
       <Route path="/auth/reset" element={<ResetRequestPage />} />
       <Route path="/auth/update-password" element={<UpdatePasswordPage />} />
+      <Route path="/auth/mfa" element={<MfaPage />} />
       <Route path="/invite/:token" element={<AcceptInvitePage />} />
       <Route path="/welcome" element={<RequireAuth><WelcomePage /></RequireAuth>} />
       <Route

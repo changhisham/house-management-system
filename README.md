@@ -28,7 +28,7 @@ React 19 · TypeScript · Vite · Tailwind CSS v4 · shadcn/ui · Lucide · Rech
 | Notifications | In-app notifications for what involves you: money you owe, repayments to you, your chore turns, chores given to you or done for you, new notices, comments on your things, repairs, people joining. Live (Realtime), unread badge (also on the installed app icon), mark read, full history page, per-category mute. **Web Push** on phones and desktops, including iPhone once installed to the Home Screen |
 | App | Installable PWA with an Install button (and iPhone Add to Home Screen steps), home-screen shortcuts, offline read-only shell, update prompt |
 | Integrity | `NUMERIC(12,2)` money (integer sen in TS), an append-only obligation ledger, atomic RPCs with pair locks, overpayment and duplicate-submit protection, immutable finalised records, full activity log |
-| Security | RLS on every table, finance writes only through validated `SECURITY DEFINER` RPCs, household-scoped private storage with signed URLs, no service-role key anywhere |
+| Security | Optional two-step login (authenticator app), enforced by the database for people who turn it on; breached-password check at sign-up; RLS on every table, finance writes only through validated `SECURITY DEFINER` RPCs, household-scoped private storage with signed URLs, no service-role key anywhere |
 | UX | Light and dark themes, a desktop sidebar, mobile bottom navigation, quick-add, loading / empty / error / confirmation states, offline read-only mode |
 
 Security model and review: [docs/SECURITY.md](docs/SECURITY.md).

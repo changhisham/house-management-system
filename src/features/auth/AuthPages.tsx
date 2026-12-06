@@ -13,6 +13,7 @@ import { Logo } from '@/components/layout/Logo'
 import { useAuth } from '@/hooks/useAuth'
 import { friendlyError } from '@/lib/errors'
 import { supabase } from '@/lib/supabase'
+import { breachCount, breachMessage } from '@/lib/pwned'
 
 export function AuthLayout({ title, subtitle, children, footer }: { title: string; subtitle?: ReactNode; children: ReactNode; footer?: ReactNode }) {
   return (
@@ -159,6 +160,11 @@ export function SignupPage() {
   }
 
   const submit = form.handleSubmit(async (v) => {
+    const breaches = await breachCount(v.password)
+    if (breaches) {
+      form.setError('password', { message: breachMessage(breaches) })
+      return
+    }
     const { data, error } = await supabase.auth.signUp({
       email: v.email,
       password: v.password,
@@ -256,11 +262,13 @@ const newPasswordSchema = z
   .refine((v) => v.password === v.confirm, { message: 'Passwords do not match', path: ['confirm'] })
 
 export function UpdatePasswordPage() {
-  const { session, loading } = useAuth()
+  const { session, loading, needsMfa } = useAuth()
   const navigate = useNavigate()
   const form = useForm<z.infer<typeof newPasswordSchema>>({ resolver: zodResolver(newPasswordSchema), defaultValues: { password: '', confirm: '' } })
 
   if (loading) return null
+  // With two-step login on, Supabase only lets the password change after the code.
+  if (session && needsMfa) return <Navigate to="/auth/mfa?next=%2Fauth%2Fupdate-password" replace />
   if (!session) {
     return (
       <AuthLayout title="Link expired" subtitle="This reset link is invalid or has expired.">
@@ -272,6 +280,11 @@ export function UpdatePasswordPage() {
   }
 
   const submit = form.handleSubmit(async (v) => {
+    const breaches = await breachCount(v.password)
+    if (breaches) {
+      form.setError('password', { message: breachMessage(breaches) })
+      return
+    }
     const { error } = await supabase.auth.updateUser({ password: v.password })
     if (error) {
       toast.error(friendlyError(error))

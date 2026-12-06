@@ -9,15 +9,25 @@ interface AuthState {
   session: Session | null
   loading: boolean
   profile: Profile | null
+  /** Signed in with a password but two-step login is on and the code hasn't been entered yet. */
+  needsMfa: boolean
   signOut: () => Promise<void>
   refreshProfile: () => void
 }
 
 const AuthContext = createContext<AuthState | null>(null)
 
+/** Reads the assurance level from the current token (no network call). */
+async function mfaPending(): Promise<boolean> {
+  const { data, error } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel()
+  if (error || !data) return false
+  return data.currentLevel === 'aal1' && data.nextLevel === 'aal2'
+}
+
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null)
   const [sessionLoading, setSessionLoading] = useState(true)
+  const [needsMfa, setNeedsMfa] = useState(false)
   const qc = useQueryClient()
 
   useEffect(() => {
@@ -34,14 +44,28 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         if (check.error && (isSessionError(check.error) || check.error.status === 401 || check.error.status === 403)) s = null
       }
       if (!s && data.session) await supabase.auth.signOut({ scope: 'local' })
+      const pending = s ? await mfaPending() : false
       if (!cancelled) {
         setSession(s)
+        setNeedsMfa(pending)
         setSessionLoading(false)
       }
     })()
-    const { data: sub } = supabase.auth.onAuthStateChange((_event, s) => {
+    const { data: sub } = supabase.auth.onAuthStateChange((event, s) => {
       setSession(s)
-      if (!s) qc.clear()
+      if (!s) {
+        setNeedsMfa(false)
+        qc.clear()
+        return
+      }
+      // Defer: auth calls inside this callback can deadlock the client.
+      setTimeout(() => {
+        void mfaPending().then((pending) => {
+          setNeedsMfa(pending)
+          // The second step unlocks household data the password-only session couldn't read.
+          if (event === 'MFA_CHALLENGE_VERIFIED' || !pending) void qc.invalidateQueries()
+        })
+      }, 0)
     })
     return () => {
       cancelled = true
@@ -61,6 +85,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     session,
     loading: sessionLoading || (Boolean(userId) && profileQuery.isLoading),
     profile: profileQuery.data ?? null,
+    needsMfa,
     signOut: async () => {
       await supabase.auth.signOut()
       qc.clear()

@@ -32,6 +32,14 @@ enable_signup = true
 enable_anonymous_sign_ins = false
 minimum_password_length = 8
 
+[auth.mfa]
+# Optional two-step login with an authenticator app (enforced by the database for people who turn it on).
+max_enrolled_factors = 10
+
+[auth.mfa.totp]
+enroll_enabled = true
+verify_enabled = true
+
 [auth.email]
 enabled = true
 double_confirm_changes = true

@@ -18,8 +18,9 @@ import type { Category } from '@/lib/types'
 import { useCategories } from '@/features/finance/api'
 import { Field, OptionSelect } from '@/features/finance/forms'
 import { NotificationSettings } from '@/features/notifications/NotificationSettings'
+import { SecuritySettings } from './SecuritySettings'
 
-const TABS = ['profile', 'household', 'money', 'reminders', 'notifications', 'categories', 'appearance'] as const
+const TABS = ['profile', 'security', 'household', 'money', 'reminders', 'notifications', 'categories', 'appearance'] as const
 
 export default function SettingsPage() {
   const [params, setParams] = useSearchParams()
@@ -30,6 +31,7 @@ export default function SettingsPage() {
       <Tabs value={tab} onValueChange={(v) => setParams({ tab: v }, { replace: true })}>
         <TabsList className="mb-5 flex h-auto w-full flex-wrap justify-start sm:w-fit">
           <TabsTrigger value="profile">My profile</TabsTrigger>
+          <TabsTrigger value="security">Security</TabsTrigger>
           <TabsTrigger value="household">House</TabsTrigger>
           <TabsTrigger value="money">Money</TabsTrigger>
           <TabsTrigger value="reminders">Chores & reminders</TabsTrigger>
@@ -38,6 +40,7 @@ export default function SettingsPage() {
           <TabsTrigger value="appearance">Appearance</TabsTrigger>
         </TabsList>
         <TabsContent value="profile"><ProfileSettings /></TabsContent>
+        <TabsContent value="security"><SecuritySettings /></TabsContent>
         <TabsContent value="household"><HouseholdSettingsTab /></TabsContent>
         <TabsContent value="money"><MoneySettings /></TabsContent>
         <TabsContent value="reminders"><ReminderSettings /></TabsContent>
