@@ -13,7 +13,9 @@
     "test:unit": "vitest run src",
     "test:integration": "vitest run tests/integration",
     "test:watch": "vitest",
-    "pwa:assets": "pwa-assets-generator --preset minimal-2023 public/logo.svg"
+    "pwa:assets": "pwa-assets-generator --preset minimal-2023 public/logo.svg",
+    "e2e": "playwright test",
+    "e2e:local": "node scripts/e2e-local.mjs"
   },
   "dependencies": {
     "@fontsource-variable/inter": "^5.3.0",
@@ -43,6 +45,7 @@
   },
   "devDependencies": {
     "@electric-sql/pglite": "^0.6.1",
+    "@playwright/test": "^1.65.2",
     "@tailwindcss/vite": "^4.3.5",
     "@testing-library/react": "^16.3.3",
     "@types/node": "^26.6.6",

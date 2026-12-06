@@ -1,7 +1,7 @@
 import { Suspense, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useTheme } from 'next-themes'
-import { ArrowLeftRight, CalendarPlus, Check, ClipboardCheck, Home, LogOut, FileUp, Megaphone, Menu, MessagesSquare, Monitor, Moon, MoreHorizontal, Package, Plus, Receipt, ShoppingBag, Sun, UserRound, Wifi, WifiOff, Wrench } from 'lucide-react'
+import { ArrowLeftRight, CalendarPlus, Check, ClipboardCheck, Home, LogOut, FileUp, Download, Megaphone, Menu, MessagesSquare, Monitor, Moon, MoreHorizontal, Package, Plus, Receipt, ShoppingBag, Sun, UserRound, Wifi, WifiOff, Wrench } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
@@ -21,6 +21,9 @@ import { cn } from '@/lib/utils'
 import { useChoreSync } from '@/features/chores/api'
 import { RemindersBell } from '@/features/reminders/RemindersBell'
 import { useUnreadNotices } from '@/features/house/api'
+import { useNotificationsLive } from '@/features/notifications/api'
+import { IosInstallSteps } from '@/features/notifications/NotificationSettings'
+import { promptInstall, useInstallState } from '@/lib/install'
 import { Logo } from './Logo'
 import { GROUP_LABELS, MOBILE_PRIMARY, NAV, type NavItem } from './nav'
 
@@ -154,6 +157,8 @@ function ThemeMenuItems() {
 function UserMenu() {
   const { profile, signOut, session } = useAuth()
   const { me } = useHousehold()
+  const install = useInstallState()
+  const [iosSteps, setIosSteps] = useState(false)
   const name = (me && memberDisplayName(me)) || profile?.full_name || profile?.email || session?.user.email || ''
   return (
     <DropdownMenu>
@@ -173,6 +178,11 @@ function UserMenu() {
             <UserRound /> My profile
           </Link>
         </DropdownMenuItem>
+        {(install === 'prompt' || install === 'ios') && (
+          <DropdownMenuItem onClick={() => (install === 'prompt' ? void promptInstall() : setIosSteps(true))}>
+            <Download /> Install app
+          </DropdownMenuItem>
+        )}
         <DropdownMenuSeparator />
         <DropdownMenuLabel className="text-xs text-muted-foreground">Theme</DropdownMenuLabel>
         <ThemeMenuItems />
@@ -181,6 +191,7 @@ function UserMenu() {
           <LogOut /> Sign out
         </DropdownMenuItem>
       </DropdownMenuContent>
+      <IosInstallSteps open={iosSteps} onOpenChange={setIosSteps} />
     </DropdownMenu>
   )
 }
@@ -192,6 +203,7 @@ export function AppShell() {
   const location = useLocation()
   const online = useOnline()
   useChoreSync()
+  useNotificationsLive()
   const { count: unreadNotices } = useUnreadNotices()
 
   const primary = items.filter((i) => MOBILE_PRIMARY.includes(i.to))

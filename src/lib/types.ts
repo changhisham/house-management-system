@@ -39,6 +39,7 @@ export interface Member {
   color: string
   joined_at: string
   left_at: string | null
+  notification_prefs?: NotificationPrefs
   profile: Pick<Profile, 'id' | 'email' | 'full_name' | 'display_name' | 'phone'> | null
 }
 
@@ -494,4 +495,27 @@ export interface MemberCost {
   spent_on: string
   share: Numeric
   paid: Numeric
+}
+
+// ---------- Phase 6: notifications ----------
+
+export type NotificationCategory = 'money' | 'chores' | 'notices' | 'events' | 'repairs' | 'house'
+
+export interface AppNotification {
+  id: string
+  household_id: string
+  member_id: string
+  category: NotificationCategory
+  kind: string
+  title: string
+  body: string | null
+  link: string | null
+  actor_member_id: string | null
+  read_at: string | null
+  created_at: string
+}
+
+export interface NotificationPrefs {
+  muted?: NotificationCategory[]
+  push_off?: NotificationCategory[]
 }

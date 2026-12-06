@@ -17,8 +17,9 @@ import { cn } from '@/lib/utils'
 import type { Category } from '@/lib/types'
 import { useCategories } from '@/features/finance/api'
 import { Field, OptionSelect } from '@/features/finance/forms'
+import { NotificationSettings } from '@/features/notifications/NotificationSettings'
 
-const TABS = ['profile', 'household', 'money', 'reminders', 'categories', 'appearance'] as const
+const TABS = ['profile', 'household', 'money', 'reminders', 'notifications', 'categories', 'appearance'] as const
 
 export default function SettingsPage() {
   const [params, setParams] = useSearchParams()
@@ -32,6 +33,7 @@ export default function SettingsPage() {
           <TabsTrigger value="household">House</TabsTrigger>
           <TabsTrigger value="money">Money</TabsTrigger>
           <TabsTrigger value="reminders">Chores & reminders</TabsTrigger>
+          <TabsTrigger value="notifications">Notifications</TabsTrigger>
           <TabsTrigger value="categories">Categories</TabsTrigger>
           <TabsTrigger value="appearance">Appearance</TabsTrigger>
         </TabsList>
@@ -39,6 +41,7 @@ export default function SettingsPage() {
         <TabsContent value="household"><HouseholdSettingsTab /></TabsContent>
         <TabsContent value="money"><MoneySettings /></TabsContent>
         <TabsContent value="reminders"><ReminderSettings /></TabsContent>
+        <TabsContent value="notifications"><NotificationSettings /></TabsContent>
         <TabsContent value="categories"><CategorySettings /></TabsContent>
         <TabsContent value="appearance"><Appearance /></TabsContent>
       </Tabs>

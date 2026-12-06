@@ -34,6 +34,8 @@ const SUPABASE_STUBS = `
     select (string_to_array(name, '/'))[1:array_length(string_to_array(name, '/'), 1) - 1]
   $$;
   grant usage on schema public, storage to authenticated;
+  -- Mirror Supabase's default privileges so the security audit sees what production sees.
+  alter default privileges in schema public grant all on tables to anon, authenticated;
 `
 
 export type DB = PGlite

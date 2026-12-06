@@ -38,3 +38,7 @@ double_confirm_changes = true
 enable_confirmations = true
 secure_password_change = true
 
+
+[functions.send-push]
+# Called by the database (pg_net) with a shared secret, not by users.
+verify_jwt = false

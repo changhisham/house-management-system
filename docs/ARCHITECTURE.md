@@ -255,4 +255,4 @@ Every table has a `uuid` PK (`gen_random_uuid()`), `household_id` FK (except `pr
 | **3** | Chores + rotation, manual assignment, calendar, reminders | Rotation integrity tests pass ✓ |
 | **4** | Notice board, remarks (convert → chore/maintenance), maintenance | Read receipts, conversion and repair-cost tests pass ✓ |
 | **5** | Inventory, documents, reports & charts | Reports never count transfers as spending ✓ (tested) |
-| 6 | Notifications (in-app + Web Push), PWA polish, security review, E2E, Vercel deploy | |
+| **6** | Notifications (in-app + Web Push), PWA polish, security review, E2E, Vercel deploy | Security audit and notification tests pass ✓; E2E suite written (runs on a local stack) |

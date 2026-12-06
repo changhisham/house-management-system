@@ -15,13 +15,21 @@ export default defineConfig({
       manifest: {
         name: 'HomeBase — for housemates',
         short_name: 'HomeBase',
-        description: 'Rent, bills, shared expenses and who-owes-whom for housemates who rent together.',
+        description: 'Rent, bills, shared expenses, chores and the house calendar for housemates who rent together.',
         theme_color: '#121a2b',
         background_color: '#121a2b',
         display: 'standalone',
         orientation: 'portrait',
+        id: '/',
         start_url: '/',
         scope: '/',
+        categories: ['lifestyle', 'finance', 'productivity'],
+        shortcuts: [
+          { name: 'Add a shared expense', short_name: 'Expense', url: '/expenses?new=1', icons: [{ src: 'pwa-192x192.png', sizes: '192x192' }] },
+          { name: 'Balances', short_name: 'Balances', url: '/balances', icons: [{ src: 'pwa-192x192.png', sizes: '192x192' }] },
+          { name: 'Chores', short_name: 'Chores', url: '/chores', icons: [{ src: 'pwa-192x192.png', sizes: '192x192' }] },
+          { name: 'Notice board', short_name: 'Notices', url: '/notices', icons: [{ src: 'pwa-192x192.png', sizes: '192x192' }] },
+        ],
         icons: [
           { src: 'pwa-64x64.png', sizes: '64x64', type: 'image/png' },
           { src: 'pwa-192x192.png', sizes: '192x192', type: 'image/png' },
@@ -34,6 +42,8 @@ export default defineConfig({
         globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
         // Export libraries are loaded on demand online; keep the install small.
         globIgnores: ['**/exceljs*', '**/jspdf*', '**/html2canvas*', '**/purify*', '**/index.es-*'],
+        // Push and notification-click handlers (public/push-sw.js).
+        importScripts: ['push-sw.js'],
         navigateFallback: '/index.html',
         navigateFallbackDenylist: [/^\/auth\//],
         cleanupOutdatedCaches: true,

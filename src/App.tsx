@@ -31,6 +31,7 @@ const InventoryPage = lazy(() => import('@/features/inventory/InventoryPage'))
 const ItemDetailPage = lazy(() => import('@/features/inventory/ItemDetailPage'))
 const DocumentsPage = lazy(() => import('@/features/documents/DocumentsPage'))
 const ReportsPage = lazy(() => import('@/features/reports/ReportsPage'))
+const NotificationsPage = lazy(() => import('@/features/notifications/NotificationsPage'))
 const MembersPage = lazy(() => import('@/features/members/MembersPage'))
 const ActivityPage = lazy(() => import('@/features/activity/ActivityFeed'))
 const SettingsPage = lazy(() => import('@/features/settings/SettingsPage'))
@@ -101,6 +102,7 @@ export default function App() {
         <Route path="inventory/:id" element={<ItemDetailPage />} />
         <Route path="documents" element={<DocumentsPage />} />
         <Route path="reports" element={<ReportsPage />} />
+        <Route path="notifications" element={<NotificationsPage />} />
         <Route path="members" element={<MembersPage />} />
         <Route path="activity" element={<ActivityPage />} />
         <Route path="settings" element={<SettingsPage />} />

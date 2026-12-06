@@ -10,6 +10,7 @@ import { HouseholdProvider } from '@/hooks/useHousehold'
 import { registerServiceWorker } from '@/pwa'
 import { isSessionError } from '@/lib/errors'
 import { supabase } from '@/lib/supabase'
+import '@/lib/install'
 import App from './App'
 import './index.css'
 
