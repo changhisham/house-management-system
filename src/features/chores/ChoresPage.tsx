@@ -164,7 +164,7 @@ function RotationCard({ r, onEdit }: { r: ChoreRotation; onEdit: () => void }) {
             <h3 className="truncate font-semibold">{r.title}</h3>
             {!r.is_active && <StatusBadge status="paused" label="Paused" tone="gray" />}
           </div>
-          <p className="text-xs text-muted-foreground">{describeSchedule(r.frequency, r.interval_count, r.anchor_date)} · {CHORE_CATEGORIES[r.category].label}</p>
+          <p className="text-xs text-muted-foreground">{r.turn_length === 'period' && r.frequency !== 'daily' ? `${r.interval_count > 1 ? `Every ${r.interval_count} ${r.frequency === 'weekly' ? 'weeks' : 'months'}` : r.frequency === 'weekly' ? 'Weekly' : 'Monthly'} turns, whole ${r.frequency === 'weekly' ? 'week' : 'month'}` : describeSchedule(r.frequency, r.interval_count, r.anchor_date)} · {CHORE_CATEGORIES[r.category].label}</p>
         </div>
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
@@ -193,7 +193,8 @@ function RotationCard({ r, onEdit }: { r: ChoreRotation; onEdit: () => void }) {
         {r.member_order.length === 0 && <li className="text-xs text-muted-foreground">No one left in this rotation. Edit it to add housemates.</li>}
       </ol>
       <div className="flex flex-wrap gap-x-4 gap-y-1 border-t pt-3 text-xs text-muted-foreground">
-        {r.is_active && r.next_due && r.next_member_id && <span>Next new turn: <strong className="text-foreground">{memberName(r.next_member_id)}</strong> · {formatDate(r.next_due, 'EEE d MMM')}</span>}
+        {r.current_member_id && r.current_until && <span>Now: <strong className="text-foreground">{memberName(r.current_member_id)}</strong> · until {formatDate(r.current_until, 'EEE d MMM')}</span>}
+        {r.is_active && r.next_due && r.next_member_id && <span>{r.turn_length === 'period' ? 'Next' : 'Next new turn'}: <strong className="text-foreground">{memberName(r.next_member_id)}</strong> · {r.turn_length === 'period' ? 'from ' : ''}{formatDate(r.next_due, 'EEE d MMM')}</span>}
         <span>{r.open_turns} open · {r.done_turns} done</span>
         {r.last_done_at && <span>Last done {formatDateTime(r.last_done_at)}</span>}
       </div>

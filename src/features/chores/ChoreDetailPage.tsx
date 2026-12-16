@@ -128,7 +128,7 @@ export default function ChoreDetailPage() {
             {c.description && <p className="whitespace-pre-wrap text-sm">{c.description}</p>}
             <KeyValue
               items={[
-                ['Due', formatDate(c.due_date)],
+                c.starts_on ? ['Turn', `${formatDate(c.starts_on, 'EEE d MMM')} – ${formatDate(c.due_date, 'EEE d MMM yyyy')}`] : ['Due', formatDate(c.due_date)],
                 ['Priority', priorityLabel(c.priority)],
                 ['Reminder', c.due_date ? (remind === 0 ? 'On the day' : `${remind} day${remind === 1 ? '' : 's'} before`) : 'No due date'],
                 ...(isTurn

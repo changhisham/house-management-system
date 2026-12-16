@@ -35,7 +35,7 @@ describe('SQL ↔ TS rotation parity', () => {
   it('projected turns are exactly what the server generates later', async () => {
     const { aiman, ben, chloe } = h.members
     await asSystem(db)
-    const today = (await one<{ d: string }>(db, `select current_date::text d`)).d
+    const today = (await one<{ d: string }>(db, `select public.kl_today()::text d`)).d
     const id = await call<string>(db, h.users.aiman, 'create_chore_rotation', {
       p_household: h.householdId, p_title: 'Clean the bathroom', p_frequency: 'weekly', p_interval: 1,
       p_start_date: today, p_members: [ben, chloe, aiman],
@@ -52,5 +52,28 @@ describe('SQL ↔ TS rotation parity', () => {
     )).rows
     expect(projected.length).toBeGreaterThan(5)
     expect(actual.map((a) => [a.occurrence_seq, a.due_date, a.rotation_member_id])).toEqual(projected.map((p) => [p.seq, p.due, p.memberId]))
+  })
+})
+
+describe('SQL ↔ TS whole-period turns', () => {
+  it('projected weekly and monthly whole-period turns match what the server generates', async () => {
+    const { aiman, ben, chloe } = h.members
+    await asSystem(db)
+    const today = (await one<{ d: string }>(db, `select public.kl_today()::text d`)).d
+    for (const [frequency, interval, start] of [['weekly', 1, today], ['weekly', 2, today], ['monthly', 1, '2027-01-31']] as const) {
+      const id = await call<string>(db, h.users.aiman, 'create_chore_rotation', {
+        p_household: h.householdId, p_title: `Duty ${frequency}${interval}`, p_frequency: frequency, p_interval: interval,
+        p_start_date: start, p_members: [ben, chloe, aiman], p_turn_length: 'period',
+      })
+      await asSystem(db)
+      const r = await one<Parameters<typeof projectTurns>[0]>(db, `select id, frequency, interval_count, anchor_date::text, anchor_seq, generated_count, member_order, next_index, is_active, turn_length from chore_rotations where id = $1`, [id])
+      const projected = projectTurns(r, '2027-08-01')
+      // Whole-period turns appear when the period starts, so "today" = the last projected start.
+      await db.query(`select public.generate_rotation_turns($1, $2::date)`, [id, projected.at(-1)!.due])
+      const actual = (await db.query<{ occurrence_seq: number; starts_on: string; due_date: string; rotation_member_id: string }>(
+        `select occurrence_seq, starts_on::text, due_date::text, rotation_member_id from chores where rotation_id = $1 and occurrence_seq >= $2 order by occurrence_seq`, [id, r.generated_count])).rows
+      expect(projected.length).toBeGreaterThan(3)
+      expect(actual.map((a) => [a.occurrence_seq, a.starts_on, a.due_date, a.rotation_member_id])).toEqual(projected.map((p) => [p.seq, p.due, p.end, p.memberId]))
+    }
   })
 })

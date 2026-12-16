@@ -77,13 +77,16 @@ export function useCalendarItems(rangeStart: string, rangeEnd: string) {
       out.push({ key: `rent:${p.id}`, date: p.due_date, kind: 'rent', title: `Rent · ${monthLabel(p.period_month)}`, subtitle: `${memberName(p.collector_member_id)} pays the landlord`, sortTime: '00:00', to: `/rent/${p.id}`, color: KIND_META.rent.color, done: p.status === 'settled' })
     }
     for (const c of chores.data ?? []) {
-      if (c.status === 'cancelled' || !inRange(c.due_date)) continue
-      out.push({ key: `chore:${c.id}`, date: c.due_date, kind: 'chore', title: c.title, subtitle: c.assigned_member_id ? memberName(c.assigned_member_id) : 'Anyone', sortTime: '00:02', to: `/chores/${c.id}`, color: KIND_META.chore.color, done: c.status === 'done' || c.status === 'skipped', memberId: c.assigned_member_id })
+      // Whole-week turns show on the day they start, with when they end.
+      const day = c.starts_on ?? c.due_date
+      if (c.status === 'cancelled' || !inRange(day)) continue
+      const who = c.assigned_member_id ? memberName(c.assigned_member_id) : 'Anyone'
+      out.push({ key: `chore:${c.id}`, date: day, kind: 'chore', title: c.title, subtitle: c.starts_on ? `${who} · until ${format(new Date(`${c.due_date}T00:00:00`), 'EEE d MMM')}` : who, sortTime: '00:02', to: `/chores/${c.id}`, color: KIND_META.chore.color, done: c.status === 'done' || c.status === 'skipped', memberId: c.assigned_member_id })
     }
     for (const r of rotations.data ?? []) {
       for (const t of projectTurns(r, rangeEnd)) {
         if (t.due < rangeStart) continue
-        out.push({ key: `turn:${r.id}:${t.seq}`, date: t.due, kind: 'turn', title: r.title, subtitle: `${memberName(t.memberId)}’s turn (planned)`, sortTime: '00:03', to: '/chores?tab=rotations', color: KIND_META.turn.color, memberId: t.memberId })
+        out.push({ key: `turn:${r.id}:${t.seq}`, date: t.due, kind: 'turn', title: r.title, subtitle: r.turn_length === 'period' ? `${memberName(t.memberId)}’s ${r.frequency === 'monthly' ? 'month' : 'week'} (planned) · until ${format(new Date(`${t.end}T00:00:00`), 'EEE d MMM')}` : `${memberName(t.memberId)}’s turn (planned)`, sortTime: '00:03', to: '/chores?tab=rotations', color: KIND_META.turn.color, memberId: t.memberId })
       }
     }
     for (const i of issues.data ?? []) {

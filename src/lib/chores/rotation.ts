@@ -18,12 +18,17 @@ export interface RotationLike {
   member_order: string[]
   next_index: number
   is_active: boolean
+  /** 'period' = the turn lasts the whole week/month; 'day' = due on one day. */
+  turn_length?: 'day' | 'period'
 }
 
 export interface ProjectedTurn {
   rotationId: string
   seq: number
+  /** One-day turns: the due date. Whole-period turns: the first day. */
   due: string
+  /** Last day of the turn (same as `due` for one-day turns). */
+  end: string
   memberId: string
 }
 
@@ -49,7 +54,8 @@ export function projectTurns(r: RotationLike, untilISO: string, max = 200): Proj
   for (let seq = r.generated_count; out.length < max; seq++) {
     const due = rotationDue(r.frequency, r.interval_count, r.anchor_date, seq - r.anchor_seq)
     if (due > untilISO) break
-    out.push({ rotationId: r.id, seq, due, memberId: r.member_order[idx] })
+    const end = r.turn_length === 'period' ? toISODate(addDays(parseDate(rotationDue(r.frequency, r.interval_count, r.anchor_date, seq - r.anchor_seq + 1))!, -1)) : due
+    out.push({ rotationId: r.id, seq, due, end, memberId: r.member_order[idx] })
     idx = (idx + 1) % r.member_order.length
   }
   return out

@@ -62,7 +62,8 @@ function useExport() {
     for (const c of chores.data ?? []) {
       if (!isOpen(c) || !c.due_date || c.assigned_member_id !== me?.id || c.due_date > horizon) continue
       const days = c.remind_days_before ?? choreRemind
-      items.push({ uid: `chore-${c.id}`, title: `Chore: ${c.title}`, description: c.description, allDay: true, start: c.due_date, alarmMinutesBefore: days * 1440 - 540 })
+      // Whole-week turns become one multi-day entry, with an alarm on the first morning.
+      items.push({ uid: `chore-${c.id}`, title: `Chore: ${c.title}`, description: c.description, allDay: true, start: c.starts_on ?? c.due_date, end: c.due_date, alarmMinutesBefore: c.starts_on ? -540 : days * 1440 - 540 })
     }
     for (const b of bills.data ?? []) {
       if (b.status !== 'unpaid' || !b.due_date || b.due_date < today || b.due_date > horizon) continue

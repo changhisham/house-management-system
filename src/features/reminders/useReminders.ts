@@ -60,6 +60,11 @@ export function useReminders() {
       if (!isOpen(c) || !c.due_date) continue
       const d = daysUntil(c.due_date)!
       const mine = c.assigned_member_id === me.id
+      // Your whole-week turn is a reminder for its whole week, not just near the end.
+      if (c.starts_on && mine && d >= 0 && (daysUntil(c.starts_on) ?? 1) <= 0) {
+        out.push({ key: `chore:${c.id}`, kind: 'chore', tone: d === 0 ? 'today' : 'soon', title: `Your turn: ${c.title}`, detail: d === 0 ? 'Last day today' : `Until ${formatDate(c.due_date, 'EEE d MMM')}`, to: `/chores/${c.id}`, sort: c.due_date })
+        continue
+      }
       if (!(mine && d <= (c.remind_days_before ?? choreDays)) && !(!c.assigned_member_id && d < 0)) continue
       out.push({ key: `chore:${c.id}`, kind: 'chore', tone: toneFor(d), title: c.title, detail: mine ? whenText(d, c.due_date) : `${whenText(d, c.due_date)} · unassigned`, to: `/chores/${c.id}`, sort: c.due_date })
     }

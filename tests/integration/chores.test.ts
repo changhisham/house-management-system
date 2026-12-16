@@ -42,7 +42,7 @@ beforeAll(async () => {
   db = await createDatabase()
   h = await setupHousehold(db)
   other = await setupHousehold(db, '2')
-  today = (await one<{ d: string }>(db, `select current_date::text d`)).d
+  today = (await one<{ d: string }>(db, `select public.kl_today()::text d`)).d
 })
 
 describe('chore rotation', () => {
@@ -134,6 +134,54 @@ describe('chore rotation', () => {
     const open = await rows<{ assigned_member_id: string | null; rotation_member_id: string }>(db, h.users.ben,
       `select assigned_member_id, rotation_member_id from chores where rotation_id = $1 and status = 'todo'`, [id])
     expect(open).toEqual([{ assigned_member_id: null, rotation_member_id: aiman }])
+  })
+})
+
+describe('whole-week turns', () => {
+  it('each turn covers the whole week, appears when the week starts, and passes on weekly', async () => {
+    const { aiman, ben, chloe } = other.members
+    // Weeks started 14 and 7 days ago, and today: three weeks so far.
+    const id = await call<string>(db, other.users.aiman, 'create_chore_rotation', {
+      p_household: other.householdId, p_title: 'Bins week', p_frequency: 'weekly', p_start_date: addDays(today, -14),
+      p_members: [aiman, ben, chloe], p_turn_length: 'period',
+    })
+    await asSystem(db)
+    const t = (await db.query<{ starts_on: string; due_date: string; rotation_member_id: string }>(
+      `select starts_on::text, due_date::text, rotation_member_id from chores where rotation_id = $1 order by occurrence_seq`, [id])).rows
+    expect(t).toEqual([
+      { starts_on: addDays(today, -14), due_date: addDays(today, -8), rotation_member_id: aiman },
+      { starts_on: addDays(today, -7), due_date: addDays(today, -1), rotation_member_id: ben },
+      { starts_on: today, due_date: addDays(today, 6), rotation_member_id: chloe },
+    ])
+    // Next week's turn isn't on the board yet; the rotation shows who's on duty now.
+    const r = await one<{ current_member_id: string; current_until: string; next_member_id: string; next_due: string }>(db,
+      `select current_member_id, current_until::text, next_member_id, next_due::text from v_chore_rotations where id = $1`, [id])
+    expect(r).toEqual({ current_member_id: chloe, current_until: addDays(today, 6), next_member_id: aiman, next_due: addDays(today, 7) })
+    // When next week starts, Aiman's week appears.
+    await generateAt(id, addDays(today, 7))
+    const last = (await db.query<{ starts_on: string; due_date: string; rotation_member_id: string }>(
+      `select starts_on::text, due_date::text, rotation_member_id from chores where rotation_id = $1 order by occurrence_seq desc limit 1`, [id])).rows[0]
+    expect(last).toEqual({ starts_on: addDays(today, 7), due_date: addDays(today, 13), rotation_member_id: aiman })
+  })
+
+  it('an existing one-day rotation can switch to whole weeks; turns already on the board keep their dates', async () => {
+    const { aiman, ben } = other.members
+    const id = await call<string>(db, other.users.ben, 'create_chore_rotation', {
+      p_household: other.householdId, p_title: 'Sweep', p_frequency: 'weekly', p_start_date: today, p_members: [aiman, ben],
+    })
+    await asSystem(db)
+    const before = (await db.query<{ due_date: string; starts_on: string | null }>(`select due_date::text, starts_on::text from chores where rotation_id = $1`, [id])).rows
+    expect(before).toEqual([{ due_date: today, starts_on: null }])
+    const monday = addDays(today, 7)
+    await call(db, other.users.ben, 'update_chore_rotation', {
+      p_rotation: id, p_title: 'Sweep', p_frequency: 'weekly', p_interval: 1, p_next_due: monday, p_members: [aiman, ben], p_turn_length: 'period',
+    })
+    await asSystem(db)
+    expect((await one<{ turn_length: string; next_due: string }>(db, `select turn_length, next_due::text from v_chore_rotations where id = $1`, [id]))).toEqual({ turn_length: 'period', next_due: monday })
+    expect((await db.query(`select 1 from chores where rotation_id = $1`, [id])).rows).toHaveLength(1)
+    await generateAt(id, monday)
+    const week = (await db.query<{ starts_on: string; due_date: string }>(`select starts_on::text, due_date::text from chores where rotation_id = $1 and starts_on is not null`, [id])).rows
+    expect(week).toEqual([{ starts_on: monday, due_date: addDays(monday, 6) }])
   })
 })
 

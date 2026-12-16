@@ -298,6 +298,8 @@ export interface Chore {
   description: string | null
   category: ChoreCategory
   priority: Priority
+  /** First day of a whole-week (or whole-month) turn; null for one-day chores. */
+  starts_on: string | null
   due_date: string | null
   assigned_member_id: string | null
   rotation_member_id: string | null
@@ -327,10 +329,14 @@ export interface ChoreRotation {
   next_index: number
   remind_days_before: number | null
   is_active: boolean
+  turn_length: 'day' | 'period'
   created_by: string | null
   created_at: string
   next_due: string | null
   next_member_id: string | null
+  /** Who's on duty right now, for whole-period rotations. */
+  current_member_id: string | null
+  current_until: string | null
   open_turns: number
   done_turns: number
   last_done_at: string | null

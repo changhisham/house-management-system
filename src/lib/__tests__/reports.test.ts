@@ -62,7 +62,7 @@ describe('summarizeTransfers', () => {
 
 describe('summarizeChores', () => {
   const c = (over: Partial<Chore>): Chore => ({
-    id: Math.random().toString(), household_id: 'h', rotation_id: null, occurrence_seq: null, title: 'x', description: null, category: 'kitchen', priority: 'medium',
+    id: Math.random().toString(), household_id: 'h', rotation_id: null, occurrence_seq: null, title: 'x', description: null, starts_on: null, category: 'kitchen', priority: 'medium',
     due_date: null, assigned_member_id: null, rotation_member_id: null, status: 'todo', status_note: null, completed_at: null, completed_by_member_id: null,
     remind_days_before: null, created_by: null, created_at: '', updated_at: '', ...over,
   })

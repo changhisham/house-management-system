@@ -35,7 +35,7 @@ describe('demo seed', () => {
       select (select count(*) from chore_rotations)::int rot,
              (select count(*) from chores where status = 'done')::int done,
              (select count(*) from chores where rotation_member_id <> assigned_member_id)::int covered,
-             (select count(*) from chores where status = 'todo' and due_date < current_date)::int overdue,
+             (select count(*) from chores where status = 'todo' and due_date < public.kl_today())::int overdue,
              (select count(*) from house_events)::int events,
              (select count(*) from comments where target_type in ('chore', 'house_event'))::int comments`)
     expect(c).toEqual({ rot: 4, done: 5, covered: 1, overdue: 1, events: 3, comments: 4 })

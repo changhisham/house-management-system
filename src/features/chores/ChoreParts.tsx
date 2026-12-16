@@ -9,7 +9,7 @@ import { MemberAvatar, StatusBadge } from '@/components/common/display'
 import { useHousehold } from '@/hooks/useHousehold'
 import { rpc } from '@/hooks/useData'
 import { useOnline } from '@/hooks/useOnline'
-import { formatDate } from '@/lib/dates'
+import { daysUntil, formatDate } from '@/lib/dates'
 import { friendlyError } from '@/lib/errors'
 import { cn } from '@/lib/utils'
 import type { Chore } from '@/lib/types'
@@ -27,10 +27,22 @@ export function CategoryIcon({ category, className }: { category: Chore['categor
   )
 }
 
-export function DueText({ chore, className }: { chore: Pick<Chore, 'status' | 'due_date' | 'completed_at'>; className?: string }) {
+/** "This week" / "This month" for a whole-period turn, by its length. */
+const turnWord = (start: string, end: string | null) => {
+  const days = end ? Math.round((new Date(`${end}T00:00:00`).getTime() - new Date(`${start}T00:00:00`).getTime()) / 86_400_000) + 1 : 0
+  return days <= 7 ? 'This week' : days <= 14 ? 'These two weeks' : days <= 31 ? 'This month' : 'This turn'
+}
+
+export function DueText({ chore, className }: { chore: Pick<Chore, 'status' | 'due_date' | 'completed_at'> & { starts_on?: string | null }; className?: string }) {
   if (chore.status === 'done') return <span className={cn('text-success', className)}>Done {formatDate(chore.completed_at, 'd MMM')}</span>
   if (!isOpen(chore)) return <span className={cn('text-muted-foreground', className)}>{CHORE_STATUS_LABEL[chore.status]}</span>
   const d = choreDueIn(chore)
+  // Whole-week (or whole-month) turns: "This week · until Sun 14 Dec".
+  if (chore.starts_on && d !== null && d >= 0) {
+    const started = (daysUntil(chore.starts_on) ?? 0) <= 0
+    if (!started) return <span className={cn('text-muted-foreground', className)}>Starts {formatDate(chore.starts_on, 'EEE d MMM')}</span>
+    return <span className={cn(d === 0 ? 'font-medium text-warning' : 'text-info', className)}>{d === 0 ? 'Last day today' : `${turnWord(chore.starts_on, chore.due_date)} · until ${formatDate(chore.due_date, 'EEE d MMM')}`}</span>
+  }
   if (d === null) return <span className={cn('text-muted-foreground', className)}>No due date</span>
   if (d < 0) return <span className={cn('font-medium text-destructive', className)}>Overdue {-d === 1 ? '1 day' : `${-d} days`}</span>
   if (d === 0) return <span className={cn('font-medium text-warning', className)}>Due today</span>
