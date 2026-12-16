@@ -14,7 +14,7 @@ export async function signIn(page: Page, email: string, next = '/') {
   await page.getByRole('button', { name: 'Sign in' }).click()
   // The house name sits in the sidebar, which is hidden on phones; the
   // account menu is in the header at every size.
-  await page.waitForURL((u) => u.pathname !== '/login')
+  await expect(page, `${email} is still on the sign-in page`).not.toHaveURL(/\/login/, { timeout: 15_000 })
   await expect(page.getByRole('button', { name: 'Account menu' })).toBeVisible()
 }
 

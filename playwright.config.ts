@@ -30,6 +30,9 @@ export default defineConfig({
   use: {
     baseURL: `http://localhost:${PORT}`,
     trace: 'retain-on-failure',
+    // A stuck click fails with its location instead of a bare test timeout.
+    actionTimeout: 15_000,
+    navigationTimeout: 20_000,
     screenshot: 'only-on-failure',
     locale: 'en-MY',
     timezoneId: 'Asia/Kuala_Lumpur',

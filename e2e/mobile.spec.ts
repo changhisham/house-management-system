@@ -7,7 +7,9 @@ test('phones get the bottom navigation and the More sheet', async ({ page }) => 
   await expect(nav).toBeVisible()
   for (const item of ['Home', 'Balances', 'Bills', 'Chores', 'More']) await expect(nav.getByText(item, { exact: true })).toBeVisible()
   await nav.getByText('More', { exact: true }).click()
-  await page.getByRole('link', { name: 'Maintenance' }).click()
+  const more = page.getByRole('dialog', { name: 'More' })
+  await expect(more).toBeVisible()
+  await more.getByRole('link', { name: 'Maintenance' }).click({ timeout: 10_000 })
   await expect(page.getByRole('heading', { name: 'Maintenance' })).toBeVisible()
 })
 
