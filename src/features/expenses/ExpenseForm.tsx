@@ -10,10 +10,11 @@ import { Textarea } from '@/components/ui/textarea'
 import { useHousehold } from '@/hooks/useHousehold'
 import { newIdempotencyKey } from '@/hooks/useData'
 import { todayISO } from '@/lib/dates'
-import { isValidMoneyInput, parseMoneyInput } from '@/lib/money'
+import { fromCents, isValidMoneyInput, parseMoneyInput } from '@/lib/money'
 import { zMoney } from '@/lib/validation'
 import { useCategories, useFinanceRpc } from '@/features/finance/api'
 import { CategorySelect, Field, MemberSelect, MoneyInput } from '@/features/finance/forms'
+import { TaxCalculator } from './TaxCalculator'
 import { SplitEditor, buildSplitPayload, initialSplitState, type SplitState } from '@/features/finance/SplitEditor'
 
 const schema = z.object({
@@ -98,6 +99,15 @@ export function ExpenseForm({ open, onOpenChange, onSaved }: { open: boolean; on
             <Field label="Shop (optional)" htmlFor="exp-merchant">
               <Input id="exp-merchant" {...form.register('merchant')} />
             </Field>
+            <div className="sm:col-span-2">
+              <TaxCalculator
+                onApply={(total, breakdown) => {
+                  form.setValue('amount', fromCents(total), { shouldValidate: true })
+                  const notes = form.getValues('notes')?.trim()
+                  form.setValue('notes', notes ? `${notes}\n${breakdown}` : breakdown)
+                }}
+              />
+            </div>
           </div>
           <div className="space-y-2">
             <h3 className="text-sm font-semibold">Split between</h3>
