@@ -69,13 +69,13 @@ export function TaxCalculator({ onApply }: { onApply: (totalCents: Cents, breakd
         <ul className="space-y-2">
           {rows.map((r, i) => (
             <li key={r.key} className="space-y-1">
-              <div className="flex items-center gap-2">
-                <Input value={r.name} onChange={(e) => update(r.key, { name: e.target.value })} placeholder="Tax name" aria-label="Tax name" className="min-w-0 flex-1" />
+              <div className="flex flex-wrap items-center gap-2 sm:flex-nowrap">
+                <Input value={r.name} onChange={(e) => update(r.key, { name: e.target.value })} placeholder="Tax name" aria-label="Tax name" className="min-w-0 basis-full sm:basis-auto sm:flex-1" />
                 <div className="relative w-24 shrink-0">
                   <Input value={r.pct} onChange={(e) => update(r.key, { pct: e.target.value })} inputMode="decimal" placeholder="0" aria-label={`${r.name || 'Tax'} percentage`} className="pr-7 tabular" aria-invalid={parsed[i] === null && r.pct !== ''} />
                   <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground">%</span>
                 </div>
-                <span className="w-20 shrink-0 text-right text-sm tabular">{result ? formatMoney(result.lines[i].cents) : '—'}</span>
+                <span className="ml-auto w-20 shrink-0 text-right text-sm tabular sm:ml-0">{result ? formatMoney(result.lines[i].cents) : '—'}</span>
                 <Button type="button" variant="ghost" size="icon" className="size-8 shrink-0" aria-label={`Remove ${r.name || 'tax'}`} onClick={() => setRows((x) => x.filter((y) => y.key !== r.key))}>
                   <X />
                 </Button>
