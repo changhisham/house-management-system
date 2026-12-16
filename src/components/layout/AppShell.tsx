@@ -1,4 +1,4 @@
-import { Suspense, useState } from 'react'
+import { Suspense, useEffect, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useTheme } from 'next-themes'
 import { ArrowLeftRight, CalendarPlus, Check, ClipboardCheck, Home, LogOut, FileUp, Download, Megaphone, Menu, MessagesSquare, Monitor, Moon, MoreHorizontal, Package, Plus, Receipt, ShoppingBag, Sun, UserRound, Wifi, WifiOff, Wrench } from 'lucide-react'
@@ -27,6 +27,8 @@ import { IosInstallSteps } from '@/features/notifications/NotificationSettings'
 import { promptInstall, useInstallState } from '@/lib/install'
 import { Logo } from './Logo'
 import { GROUP_LABELS, MOBILE_PRIMARY, NAV, type NavItem } from './nav'
+import { MoreSheet, OPEN_MORE_EVENT } from './MoreSheet'
+import { AppVersion } from '@/components/common/NavRows'
 
 function useVisibleNav() {
   return NAV
@@ -206,6 +208,11 @@ export function AppShell() {
   useChoreSync()
   useNotificationsLive()
   const { count: unreadNotices } = useUnreadNotices()
+  useEffect(() => {
+    const open = () => setMoreOpen(true)
+    window.addEventListener(OPEN_MORE_EVENT, open)
+    return () => window.removeEventListener(OPEN_MORE_EVENT, open)
+  }, [])
 
   const primary = items.filter((i) => MOBILE_PRIMARY.includes(i.to))
   const more = items.filter((i) => !MOBILE_PRIMARY.includes(i.to))
@@ -220,6 +227,7 @@ export function AppShell() {
         <div className="flex-1 overflow-y-auto px-3 pb-6">
           <NavList items={items} />
         </div>
+        <AppVersion className="border-t px-5 py-3 text-left" />
       </aside>
 
       <div className="lg:pl-64 print:pl-0">
@@ -272,6 +280,7 @@ export function AppShell() {
           </SheetHeader>
           <div className="overflow-y-auto px-3 pb-6">
             <NavList items={items} onNavigate={() => setDrawerOpen(false)} />
+            <AppVersion className="mt-6 px-3 text-left" />
           </div>
         </SheetContent>
       </Sheet>
@@ -308,31 +317,7 @@ export function AppShell() {
           </li>
         </ul>
       </nav>
-      <Sheet open={moreOpen} onOpenChange={setMoreOpen}>
-        <SheetContent side="bottom" className="max-h-[80dvh] rounded-t-2xl">
-          <SheetHeader>
-            <SheetTitle>More</SheetTitle>
-          </SheetHeader>
-          <div className="grid grid-cols-3 gap-2 overflow-y-auto px-4 pb-6">
-            {more.map((item) => (
-              <NavLink
-                key={item.to}
-                to={item.to}
-                onClick={() => setMoreOpen(false)}
-                className={({ isActive }) =>
-                  cn('flex flex-col items-center gap-2 rounded-xl border p-3 text-center text-xs font-medium', isActive ? 'border-primary/40 bg-primary/10 text-primary' : 'bg-card')
-                }
-              >
-                <span className="relative">
-                  <item.icon className="size-5" />
-                  {item.badge && <span className="absolute -right-3 -top-2"><NavBadge item={item} /></span>}
-                </span>
-                {item.label}
-              </NavLink>
-            ))}
-          </div>
-        </SheetContent>
-      </Sheet>
+      <MoreSheet open={moreOpen} onOpenChange={setMoreOpen} items={more} />
     </div>
   )
 }

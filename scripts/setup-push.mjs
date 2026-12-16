@@ -39,7 +39,9 @@ select vault.create_secret('${fnUrl}', 'push_dispatch_url', 'HomeBase send-push 
 select vault.create_secret('${dispatch}', 'push_dispatch_secret', 'Shared secret for send-push');
 `, { mode: 0o600 })
   console.log('\nStoring the function URL and secret in Vault…')
-  execFileSync('npx', ['supabase', 'db', 'query', '--remote', '--file', sqlFile, '-o', 'json'], { cwd: root, shell, stdio: ['inherit', 'ignore', 'inherit'] })
+  // No -o json: the CLI only asks for confirmation in its normal output mode.
+  // The output is just the new Vault ids, never the secret values.
+  execFileSync('npx', ['supabase', 'db', 'query', '--remote', '--file', sqlFile], { cwd: root, shell, stdio: 'inherit' })
 } finally {
   rmSync(dir, { recursive: true, force: true })
 }

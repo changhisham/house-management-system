@@ -10,7 +10,7 @@ import { signIn, users } from './helpers'
 const PAGES = [
   '/', '/balances', '/rent', '/bills', '/bills?tab=repeating', '/expenses', '/chores', '/chores?tab=rotations', '/chores?tab=history',
   '/calendar', '/calendar?view=agenda', '/notices', '/remarks', '/maintenance', '/inventory', '/documents', '/reports', '/notifications',
-  '/members', '/activity', '/settings', '/settings?tab=security', '/settings?tab=household', '/settings?tab=money',
+  '/members', '/activity', '/settings', '/settings?tab=profile', '/settings?tab=security', '/settings?tab=household', '/settings?tab=money',
   '/settings?tab=reminders', '/settings?tab=notifications', '/settings?tab=categories', '/settings?tab=appearance',
 ]
 const DETAIL = /^\/(bills|expenses|rent|chores|notices|remarks|maintenance|inventory|calendar\/events)\/[0-9a-f-]{36}$/

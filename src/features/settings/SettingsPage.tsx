@@ -1,14 +1,15 @@
 import { useEffect, useState } from 'react'
-import { useNavigate, useSearchParams } from 'react-router-dom'
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { useTheme } from 'next-themes'
-import { Archive, ArchiveRestore, Check, Loader2, LogOut, Monitor, Moon, Plus, Sun, Trash2 } from 'lucide-react'
+import { Archive, ArchiveRestore, Check, ChevronLeft, Loader2, LogOut, Monitor, Moon, Plus, Sun, Trash2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Switch } from '@/components/ui/switch'
 import { formatMoney, toCents } from '@/lib/money'
-import { Tabs, TabsContent, TabsTrigger } from '@/components/ui/tabs'
-import { ScrollTabsList } from '@/components/common/ScrollTabsList'
+import { NavRowGroup } from '@/components/common/NavRows'
+import { openMoreSheet } from '@/components/layout/MoreSheet'
+import { SETTINGS_SECTIONS, settingsPath, type SettingsSection } from './sections'
 import { ConfirmDialog } from '@/components/common/ConfirmDialog'
 import { PageHeader } from '@/components/common/PageHeader'
 import { useAuth } from '@/hooks/useAuth'
@@ -23,34 +24,55 @@ import { Field, OptionSelect } from '@/features/finance/forms'
 import { NotificationSettings } from '@/features/notifications/NotificationSettings'
 import { SecuritySettings } from './SecuritySettings'
 
-const TABS = ['profile', 'security', 'household', 'money', 'reminders', 'notifications', 'categories', 'appearance'] as const
+const SCREENS: Record<SettingsSection, () => React.JSX.Element> = {
+  profile: ProfileSettings,
+  security: SecuritySettings,
+  household: HouseholdSettingsTab,
+  money: MoneySettings,
+  reminders: ReminderSettings,
+  notifications: NotificationSettings,
+  categories: CategorySettings,
+  appearance: Appearance,
+}
 
+/** /settings is a menu; /settings?tab=<section> shows just that one screen. */
 export default function SettingsPage() {
-  const [params, setParams] = useSearchParams()
-  const tab = (TABS as readonly string[]).includes(params.get('tab') ?? '') ? params.get('tab')! : 'profile'
+  const [params] = useSearchParams()
+  const navigate = useNavigate()
+  const location = useLocation()
+  const section = SETTINGS_SECTIONS.find((x) => x.value === params.get('tab'))
+  if (!section) {
+    return (
+      <>
+        <PageHeader title="Settings" description="Your profile, your house, money, chores and reminders." />
+        <div className="max-w-2xl space-y-6">
+          <NavRowGroup rows={SETTINGS_SECTIONS.map((x) => ({ to: settingsPath(x.value), label: x.label, description: x.description, icon: x.icon }))} />
+        </div>
+      </>
+    )
+  }
+  const Screen = SCREENS[section.value]
   return (
     <>
-      <PageHeader title="Settings" description="Your profile, your house, money, chores and reminders." />
-      <Tabs value={tab} onValueChange={(v) => setParams({ tab: v }, { replace: true })}>
-        <ScrollTabsList value={tab} className="mb-5">
-          <TabsTrigger value="profile">My profile</TabsTrigger>
-          <TabsTrigger value="security">Security</TabsTrigger>
-          <TabsTrigger value="household">House</TabsTrigger>
-          <TabsTrigger value="money">Money</TabsTrigger>
-          <TabsTrigger value="reminders">Chores & reminders</TabsTrigger>
-          <TabsTrigger value="notifications">Notifications</TabsTrigger>
-          <TabsTrigger value="categories">Categories</TabsTrigger>
-          <TabsTrigger value="appearance">Appearance</TabsTrigger>
-        </ScrollTabsList>
-        <TabsContent value="profile"><ProfileSettings /></TabsContent>
-        <TabsContent value="security"><SecuritySettings /></TabsContent>
-        <TabsContent value="household"><HouseholdSettingsTab /></TabsContent>
-        <TabsContent value="money"><MoneySettings /></TabsContent>
-        <TabsContent value="reminders"><ReminderSettings /></TabsContent>
-        <TabsContent value="notifications"><NotificationSettings /></TabsContent>
-        <TabsContent value="categories"><CategorySettings /></TabsContent>
-        <TabsContent value="appearance"><Appearance /></TabsContent>
-      </Tabs>
+      {/* Phones: one compact row. Back returns to where you were, with More open (settings live there). */}
+      <div className="mb-4 flex items-center gap-2 md:hidden">
+        <Button variant="ghost" size="icon" className="-ml-2 size-9 rounded-full" aria-label="Back to More" onClick={() => {
+          if (location.key !== 'default') navigate(-1)
+          else navigate('/')
+          openMoreSheet()
+        }}>
+          <ChevronLeft className="size-5" />
+        </Button>
+        <h1 className="text-xl font-semibold tracking-tight">{section.label}</h1>
+      </div>
+      {/* Wider screens: back to the Settings menu, with a full header. */}
+      <div className="hidden md:block">
+        <Link to="/settings" className="-ml-1 mb-3 inline-flex items-center gap-1 rounded-md px-1 py-0.5 text-sm text-muted-foreground hover:text-foreground">
+          <ChevronLeft className="size-4" /> Settings
+        </Link>
+        <PageHeader title={section.label} description={section.description} />
+      </div>
+      <Screen />
     </>
   )
 }
