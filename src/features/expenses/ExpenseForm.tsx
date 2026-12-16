@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Controller, useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
@@ -10,11 +10,13 @@ import { Textarea } from '@/components/ui/textarea'
 import { useHousehold } from '@/hooks/useHousehold'
 import { newIdempotencyKey } from '@/hooks/useData'
 import { todayISO } from '@/lib/dates'
-import { fromCents, isValidMoneyInput, parseMoneyInput } from '@/lib/money'
+import { formatMoney, fromCents, isValidMoneyInput, parseMoneyInput } from '@/lib/money'
+import { bpToPercentString } from '@/lib/finance/split'
+import { memberDisplayName } from '@/hooks/useHousehold'
 import { zMoney } from '@/lib/validation'
 import { useCategories, useFinanceRpc } from '@/features/finance/api'
 import { CategorySelect, Field, MemberSelect, MoneyInput } from '@/features/finance/forms'
-import { TaxCalculator } from './TaxCalculator'
+import { TaxSetup, taxLinesFrom, type TaxRow } from './TaxCalculator'
 import { SplitEditor, buildSplitPayload, initialSplitState, type SplitState } from '@/features/finance/SplitEditor'
 
 const schema = z.object({
@@ -34,6 +36,8 @@ export function ExpenseForm({ open, onOpenChange, onSaved }: { open: boolean; on
   const [split, setSplit] = useState<SplitState>(() => initialSplitState(members))
   const [splitError, setSplitError] = useState<string | null>(null)
   const [key, setKey] = useState(newIdempotencyKey)
+  const [taxOpen, setTaxOpen] = useState(false)
+  const [taxRows, setTaxRows] = useState<TaxRow[]>([])
   const record = useFinanceRpc<Record<string, unknown>, string>('record_expense', 'Expense added — shares are now owed to the payer')
   const form = useForm<In, unknown, z.output<typeof schema>>({ resolver: zodResolver(schema) })
 
@@ -42,6 +46,8 @@ export function ExpenseForm({ open, onOpenChange, onSaved }: { open: boolean; on
     form.reset({ description: '', category_id: '', amount: '', spent_on: todayISO(), paid_by: me?.id ?? '', merchant: '', notes: '' })
     setSplit(initialSplitState(members, settings?.default_split_method ?? 'equal'))
     setSplitError(null)
+    setTaxOpen(false)
+    setTaxRows([])
     setKey(newIdempotencyKey())
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open])
@@ -49,19 +55,34 @@ export function ExpenseForm({ open, onOpenChange, onSaved }: { open: boolean; on
   const amountStr = form.watch('amount')
   const totalCents = amountStr && isValidMoneyInput(amountStr) ? parseMoneyInput(amountStr) : null
   const paidBy = form.watch('paid_by')
+  const taxLines = useMemo(() => taxLinesFrom(taxRows), [taxRows])
+  const taxes = useMemo(() => taxLines ?? [], [taxLines])
 
   const submit = form.handleSubmit(async (v) => {
-    const payload = buildSplitPayload(totalCents, members, split)
+    if (taxLines === null) {
+      setSplitError('Fix the tax percentages first.')
+      return
+    }
+    const payload = buildSplitPayload(totalCents, members, split, taxes)
     if (!payload.ok) {
       setSplitError(payload.error)
       return
     }
+    let notes = v.notes?.trim() || ''
+    if (taxes.length && payload.preTax && totalCents) {
+      const who = (id: string) => memberDisplayName(members.find((m) => m.id === id)!)
+      const lines = [
+        `Before tax ${formatMoney(totalCents)}, plus ${taxes.map((t) => `${t.name} ${bpToPercentString(t.bp)}%`).join(' and ')} on each share. Total with tax ${formatMoney(payload.total)}.`,
+        ...payload.members.map((id) => `${who(id)}: ${formatMoney(payload.preTax!.get(id)!)} + tax = ${formatMoney(payload.shares.get(id)!)}`),
+      ]
+      notes = [notes, ...lines].filter(Boolean).join('\n').slice(0, 1000)
+    }
     setSplitError(null)
     try {
       const id = await record.mutateAsync({
-        p_household: householdId, p_category: v.category_id, p_description: v.description, p_amount: v.amount, p_spent_on: v.spent_on,
+        p_household: householdId, p_category: v.category_id, p_description: v.description, p_amount: fromCents(payload.total), p_spent_on: v.spent_on,
         p_paid_by: v.paid_by, p_split_method: payload.method, p_members: payload.members, p_values: payload.values,
-        p_merchant: v.merchant || null, p_notes: v.notes || null, p_idempotency_key: key,
+        p_merchant: v.merchant || null, p_notes: notes || null, p_idempotency_key: key,
       })
       onSaved?.(id)
       onOpenChange(false)
@@ -84,7 +105,7 @@ export function ExpenseForm({ open, onOpenChange, onSaved }: { open: boolean; on
             <Field label="What was it?" error={e.description?.message} htmlFor="exp-desc" className="sm:col-span-2">
               <Input id="exp-desc" placeholder="e.g. Weekly groceries at Jaya Grocer" autoFocus {...form.register('description')} />
             </Field>
-            <Field label="Amount" error={e.amount?.message} htmlFor="exp-amount">
+            <Field label={taxes.length ? 'Amount before tax' : 'Amount'} error={e.amount?.message} htmlFor="exp-amount">
               <MoneyInput id="exp-amount" {...form.register('amount')} />
             </Field>
             <Field label="Category" error={e.category_id?.message}>
@@ -100,18 +121,12 @@ export function ExpenseForm({ open, onOpenChange, onSaved }: { open: boolean; on
               <Input id="exp-merchant" {...form.register('merchant')} />
             </Field>
             <div className="sm:col-span-2">
-              <TaxCalculator
-                onApply={(total, breakdown) => {
-                  form.setValue('amount', fromCents(total), { shouldValidate: true })
-                  const notes = form.getValues('notes')?.trim()
-                  form.setValue('notes', notes ? `${notes}\n${breakdown}` : breakdown)
-                }}
-              />
+              <TaxSetup open={taxOpen} onOpenChange={setTaxOpen} rows={taxRows} onChange={setTaxRows} />
             </div>
           </div>
           <div className="space-y-2">
             <h3 className="text-sm font-semibold">Split between</h3>
-            <SplitEditor members={members} totalCents={totalCents} state={split} onChange={setSplit} payerId={paidBy} />
+            <SplitEditor members={members} totalCents={totalCents} state={split} onChange={setSplit} payerId={paidBy} taxes={taxes} />
             {splitError && <p className="text-xs text-destructive">{splitError}</p>}
           </div>
           <Field label="Notes (optional)">

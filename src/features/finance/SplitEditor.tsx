@@ -9,6 +9,7 @@ import { MemberAvatar, Money } from '@/components/common/display'
 import { memberDisplayName } from '@/hooks/useHousehold'
 import { computeSplit, evenPercentages, bpToPercentString, parsePercentToBp, type SplitMethod } from '@/lib/finance/split'
 import { fromCents, isValidMoneyInput, parseMoneyInput, type Cents } from '@/lib/money'
+import { computeTax, type TaxLine } from '@/lib/finance/tax'
 import { cn } from '@/lib/utils'
 import type { Member } from '@/lib/types'
 
@@ -30,11 +31,27 @@ export function initialSplitState(members: Member[], method: SplitMethod = 'equa
 }
 
 export type SplitPayload =
-  | { ok: true; method: SplitMethod; members: string[]; values: Array<string | number> | null; shares: Map<string, Cents> }
+  | {
+      ok: true
+      method: SplitMethod
+      members: string[]
+      values: Array<string | number> | null
+      /** Each person's share, tax included. */
+      shares: Map<string, Cents>
+      /** What to record as the amount: the sum of the shares, tax included. */
+      total: Cents
+      /** Each person's share before tax (only when taxes apply). */
+      preTax: Map<string, Cents> | null
+    }
   | { ok: false; error: string }
 
-/** Turn editor state into RPC arguments, validated with the same rules as the database. */
-export function buildSplitPayload(totalCents: Cents | null, members: Member[], state: SplitState): SplitPayload {
+/**
+ * Turn editor state into RPC arguments, validated with the same rules as the
+ * database. With taxes, totalCents is the amount before tax: each person's
+ * share before tax gets the taxes added, and the total recorded is the sum of
+ * those shares.
+ */
+export function buildSplitPayload(totalCents: Cents | null, members: Member[], state: SplitState, taxes: TaxLine[] = []): SplitPayload {
   const ids = members.filter((m) => state.included[m.id]).map((m) => m.id)
   if (!totalCents || totalCents <= 0) return { ok: false, error: 'Enter the total amount first.' }
   if (ids.length === 0) return { ok: false, error: 'Choose at least one person to split with.' }
@@ -54,14 +71,31 @@ export function buildSplitPayload(totalCents: Cents | null, members: Member[], s
   } else values = []
   const r = computeSplit(totalCents, state.method, ids, values)
   if (!r.ok) return r
+  if (taxes.length === 0) {
+    return {
+      ok: true,
+      method: state.method,
+      members: ids,
+      values: state.method === 'percentage' ? values : state.method === 'custom' ? values.map(fromCents) : null,
+      shares: new Map(r.shares.map((s) => [s.memberId, s.cents])),
+      total: totalCents,
+      preTax: null,
+    }
+  }
+  // Tax on each person's share; recorded as exact amounts so the shares add up to the grand total.
+  const withTax = r.shares.map((s) => ({ id: s.memberId, before: s.cents, after: computeTax(s.cents, taxes).totalCents }))
   return {
     ok: true,
-    method: state.method,
-    members: ids,
-    values: state.method === 'percentage' ? values : state.method === 'custom' ? values.map(fromCents) : null,
-    shares: new Map(r.shares.map((s) => [s.memberId, s.cents])),
+    method: 'custom',
+    members: withTax.map((x) => x.id),
+    values: withTax.map((x) => fromCents(x.after)),
+    shares: new Map(withTax.map((x) => [x.id, x.after])),
+    total: withTax.reduce((a, x) => a + x.after, 0),
+    preTax: new Map(withTax.map((x) => [x.id, x.before])),
   }
 }
+
+const NO_TAXES: TaxLine[] = []
 
 const METHODS: Array<{ value: SplitMethod; label: string; icon: typeof Equal }> = [
   { value: 'equal', label: 'Equally', icon: Equal },
@@ -75,14 +109,18 @@ export function SplitEditor({
   state,
   onChange,
   payerId,
+  taxes = NO_TAXES,
 }: {
   members: Member[]
   totalCents: Cents | null
   state: SplitState
   onChange: (s: SplitState) => void
   payerId?: string | null
+  /** Taxes added to each person's share; totalCents is then the amount before tax. */
+  taxes?: TaxLine[]
 }) {
-  const payload = useMemo(() => buildSplitPayload(totalCents, members, state), [totalCents, members, state])
+  const payload = useMemo(() => buildSplitPayload(totalCents, members, state, taxes), [totalCents, members, state, taxes])
+  const taxed = taxes.length > 0
   const includedIds = members.filter((m) => state.included[m.id]).map((m) => m.id)
 
   const setMethod = (method: SplitMethod) => {
@@ -133,6 +171,11 @@ export function SplitEditor({
         ))}
       </div>
 
+      {taxed && (
+        <p className="text-xs text-muted-foreground">
+          {state.method === 'custom' ? 'Type each person’s amount before tax. ' : ''}Tax is added to each share; the right-hand column is what each person owes.
+        </p>
+      )}
       <ul className="divide-y rounded-xl border">
         {members.map((m) => {
           const on = Boolean(state.included[m.id])
@@ -167,11 +210,24 @@ export function SplitEditor({
                   {state.method === 'percentage' && <span className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-xs text-muted-foreground">%</span>}
                 </div>
               )}
-              <span className="w-24 text-right text-sm font-medium tabular">{on && share !== undefined ? <Money cents={share} /> : on ? '—' : 'Not included'}</span>
+              <span className="w-24 text-right text-sm font-medium tabular">
+                {on && share !== undefined ? <Money cents={share} /> : on ? '—' : 'Not included'}
+                {taxed && on && share !== undefined && payload.ok && payload.preTax && (
+                  <span className="block text-[11px] font-normal text-muted-foreground">
+                    <Money cents={payload.preTax.get(m.id) ?? 0} /> + tax
+                  </span>
+                )}
+              </span>
             </li>
           )
         })}
       </ul>
+      {taxed && payload.ok && (
+        <p className="flex items-center justify-between rounded-lg bg-muted/60 px-3 py-2 text-sm">
+          <span>Grand total with tax</span>
+          <Money cents={payload.total} className="font-semibold" />
+        </p>
+      )}
       <div className="flex items-center justify-between gap-2 text-xs">
         <span>{summary}</span>
         {!payload.ok && totalCents ? <span className="text-destructive">{payload.error}</span> : null}
