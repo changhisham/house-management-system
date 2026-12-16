@@ -45,16 +45,20 @@ test.describe('money flow', () => {
     await dialog.getByRole('button', { name: 'Add expense' }).click()
     await expect(page.getByRole('heading', { name: what })).toBeVisible()
     await expect(page.getByText('RM 10.00').first()).toBeVisible()
+    const expenseUrl = new URL(page.url()).pathname
     await signOut(page)
 
-    // Ben sees he owes Chloe RM 10.00 and pays it from the dashboard.
-    await signIn(page, users.ben)
-    const row = page.getByRole('listitem').filter({ hasText: what })
-    await expect(row).toContainText('RM 10.00')
-    await row.getByRole('button', { name: 'Pay' }).click()
+    // Ben opens the expense: only his own share has a repay button. He pays his RM 10.00.
+    await signIn(page, users.ben, expenseUrl)
+    await expect(page.getByRole('heading', { name: what })).toBeVisible()
+    const repay = page.getByRole('button', { name: 'Record repayment' })
+    await expect(repay).toHaveCount(1)
+    await repay.click()
     const pay = page.getByRole('dialog', { name: 'Record a repayment' })
+    await expect(pay).toBeVisible()
     await pay.getByRole('button', { name: 'Record repayment' }).click()
-    await expect(page.getByRole('listitem').filter({ hasText: what })).toHaveCount(0)
+    await expect(pay).toBeHidden()
+    await expect(page.getByRole('button', { name: 'Record repayment' })).toHaveCount(0)
     await signOut(page)
 
     // Chloe gets a notification.

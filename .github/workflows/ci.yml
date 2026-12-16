@@ -1,0 +1,72 @@
+# Automatic checks on every push and pull request.
+#  1. checks:  typecheck, lint, unit + database tests (in-process Postgres), production build
+#  2. browser: a throwaway Supabase (Docker on the runner) with all migrations and the demo
+#              data, then Playwright: end-to-end flows plus every page and form on desktop
+#              and phone. Never touches the live project.
+name: CI
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    name: Typecheck, lint, tests, build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Typecheck
+        run: npm run typecheck
+      - name: Lint
+        run: npm run lint
+      - name: Unit and database tests
+        run: npm test
+      - name: Production build
+        run: npm run build
+
+  browser:
+    name: Browser tests (local Supabase)
+    needs: checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Start Supabase, load demo data, run Playwright
+        run: node scripts/e2e-local.mjs
+        env:
+          CI: true
+          SUPABASE_CLI: supabase
+      - name: Upload test report
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 7
