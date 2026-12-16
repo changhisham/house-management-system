@@ -12,7 +12,10 @@ export async function signIn(page: Page, email: string, next = '/') {
   await page.getByLabel('Email').fill(email)
   await page.getByLabel('Password').fill(PASSWORD)
   await page.getByRole('button', { name: 'Sign in' }).click()
-  await expect(page.getByText('Jalan Kuching House').first()).toBeVisible()
+  // The house name sits in the sidebar, which is hidden on phones; the
+  // account menu is in the header at every size.
+  await page.waitForURL((u) => u.pathname !== '/login')
+  await expect(page.getByRole('button', { name: 'Account menu' })).toBeVisible()
 }
 
 export async function signOut(page: Page) {
