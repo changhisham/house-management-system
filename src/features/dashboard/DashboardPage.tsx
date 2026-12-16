@@ -141,7 +141,7 @@ export default function DashboardPage() {
         </Link>
       </div>
 
-      <div className="mt-6 grid gap-6 lg:grid-cols-3">
+      <div className="mt-6 grid gap-6 lg:grid-cols-3 *:min-w-0">
         <div className="space-y-6 lg:col-span-2">
           <Section title="What you owe" actions={iOwe.length > 0 && <Button size="sm" variant="ghost" asChild><Link to="/balances">All balances <ArrowRight /></Link></Button>}>
             {mineOpen.isLoading ? (
