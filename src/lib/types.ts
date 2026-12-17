@@ -562,3 +562,23 @@ export interface RecurringRun {
   note: string | null
   created_at: string
 }
+
+// ---------- Move-in payments ----------
+
+export type MoveInKind = 'booking' | 'deposit' | 'advance_rent' | 'security_deposit' | 'utility_deposit' | 'key_deposit' | 'agency_fee' | 'other'
+
+export interface MoveInPayment {
+  id: string
+  household_id: string
+  kind: MoveInKind
+  title: string | null
+  amount: Numeric
+  paid_on: string | null
+  paid_by: string | null
+  refundable: boolean
+  refunded_on: string | null
+  notes: string | null
+  created_by: string | null
+  created_at: string
+  updated_at: string
+}

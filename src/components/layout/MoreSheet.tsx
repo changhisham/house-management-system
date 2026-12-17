@@ -24,6 +24,7 @@ const DESCRIPTIONS: Record<string, string> = {
   '/rent': 'Monthly shares and landlord payments',
   '/expenses': 'Groceries, supplies and receipts',
   '/reports': 'Spending trends and monthly totals',
+  '/movein': 'Booking, deposits and advance rental',
   '/calendar': 'House events and what’s due',
   '/notices': 'House news, rules and the Wi-Fi password',
   '/remarks': 'Feedback, questions and suggestions',
@@ -35,7 +36,7 @@ const DESCRIPTIONS: Record<string, string> = {
 }
 
 const SECTIONS: Array<{ title: string; paths: string[] }> = [
-  { title: 'Money', paths: ['/rent', '/expenses', '/reports'] },
+  { title: 'Money', paths: ['/rent', '/expenses', '/movein', '/reports'] },
   { title: 'Around the house', paths: ['/calendar', '/notices', '/remarks', '/maintenance', '/inventory', '/documents'] },
   { title: 'People', paths: ['/members', '/activity'] },
 ]

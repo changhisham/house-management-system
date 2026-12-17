@@ -29,6 +29,7 @@ const RemarksPage = lazy(() => import('@/features/remarks/RemarksPage'))
 const RemarkDetailPage = lazy(() => import('@/features/remarks/RemarkDetailPage'))
 const MaintenancePage = lazy(() => import('@/features/maintenance/MaintenancePage'))
 const MaintenanceDetailPage = lazy(() => import('@/features/maintenance/MaintenanceDetailPage'))
+const MoveInPage = lazy(() => import('@/features/movein/MoveInPage'))
 const InventoryPage = lazy(() => import('@/features/inventory/InventoryPage'))
 const ItemDetailPage = lazy(() => import('@/features/inventory/ItemDetailPage'))
 const DocumentsPage = lazy(() => import('@/features/documents/DocumentsPage'))
@@ -104,6 +105,7 @@ export default function App() {
         <Route path="remarks/:id" element={<RemarkDetailPage />} />
         <Route path="maintenance" element={<MaintenancePage />} />
         <Route path="maintenance/:id" element={<MaintenanceDetailPage />} />
+        <Route path="movein" element={<MoveInPage />} />
         <Route path="inventory" element={<InventoryPage />} />
         <Route path="inventory/:id" element={<ItemDetailPage />} />
         <Route path="documents" element={<DocumentsPage />} />

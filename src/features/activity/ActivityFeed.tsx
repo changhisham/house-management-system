@@ -1,6 +1,6 @@
 /** Human-readable household activity, built from the audit log. */
 import { Link } from 'react-router-dom'
-import { HandCoins as HandCoinsIcon, Activity, ArrowLeftRight, Ban, CalendarDays, CheckCircle2, ClipboardCheck, FileText, Home, Megaphone, MessageSquare, MessagesSquare, Pause, Pin, Play, Receipt, Repeat, Package, Scale, Settings, ShoppingBag, SkipForward, Tag, Trash2, Users, Wrench } from 'lucide-react'
+import { HandCoins as HandCoinsIcon, Activity, ArrowLeftRight, Ban, CalendarDays, CheckCircle2, ClipboardCheck, DoorOpen, FileText, Home, Megaphone, MessageSquare, MessagesSquare, Pause, Pin, Play, Receipt, Repeat, Package, Scale, Settings, ShoppingBag, SkipForward, Tag, Trash2, Users, Wrench } from 'lucide-react'
 import { DataTable, type Column } from '@/components/common/DataTable'
 import { PageHeader } from '@/components/common/PageHeader'
 import { EmptyState, LoadingState } from '@/components/common/states'
@@ -12,7 +12,7 @@ import { supabase } from '@/lib/supabase'
 import type { ActivityLog } from '@/lib/types'
 import { cn } from '@/lib/utils'
 
-const FEED_TYPES = ['bills', 'shared_expenses', 'rent_periods', 'rent_payments', 'money_transfers', 'financial_adjustments', 'household_members', 'household_invitations', 'households', 'documents', 'bill_categories', 'expense_categories', 'household_settings', 'chores', 'chore_rotations', 'house_events', 'comments', 'announcements', 'remarks', 'maintenance_issues', 'inventory_items']
+const FEED_TYPES = ['bills', 'shared_expenses', 'rent_periods', 'rent_payments', 'money_transfers', 'financial_adjustments', 'household_members', 'household_invitations', 'households', 'documents', 'bill_categories', 'expense_categories', 'household_settings', 'chores', 'chore_rotations', 'house_events', 'comments', 'announcements', 'remarks', 'maintenance_issues', 'inventory_items', 'move_in_payments']
 
 export function useActivity(limit = 200) {
   const { householdId } = useHousehold()
@@ -144,6 +144,15 @@ export function useDescribe() {
         if (l.action === 'status:open') return { actor, icon: MessagesSquare, text: `reopened “${a.title}”`, to }
         return null
       }
+      case 'move_in_payments': {
+        const b = (l.before ?? {}) as Record<string, unknown>
+        const to = '/movein'
+        const name = (r: Record<string, unknown>) => String(r.title || String(r.kind ?? 'payment').replace(/_/g, ' '))
+        if (l.action === 'insert') return { actor, icon: DoorOpen, text: `recorded a move-in payment: ${name(a)} (RM ${Number(a.amount).toFixed(2)})`, to }
+        if (l.action === 'delete') return { actor, icon: Trash2, text: `deleted the move-in payment “${name(b)}”`, tone: 'text-muted-foreground' }
+        if (!b.refunded_on && a.refunded_on) return { actor, icon: DoorOpen, text: `got the ${name(a)} back (RM ${Number(a.amount).toFixed(2)})`, to, tone: 'text-success' }
+        return null
+      }
       case 'inventory_items': {
         const b = (l.before ?? {}) as Record<string, unknown>
         const to = `/inventory/${l.entity_id}`
@@ -229,7 +238,7 @@ export default function ActivityPage() {
           options: [
             { value: 'money', label: 'Money' }, { value: 'chores', label: 'Chores & calendar' }, { value: 'house', label: 'House & people' },
           ],
-          value: (r) => (['household_members', 'household_invitations', 'households', 'household_settings', 'announcements', 'remarks', 'maintenance_issues', 'inventory_items', 'documents'].includes(r.l.entity_type) ? 'house' : ['chores', 'chore_rotations', 'house_events', 'comments'].includes(r.l.entity_type) ? 'chores' : 'money'),
+          value: (r) => (['household_members', 'household_invitations', 'households', 'household_settings', 'announcements', 'remarks', 'maintenance_issues', 'inventory_items', 'move_in_payments', 'documents'].includes(r.l.entity_type) ? 'house' : ['chores', 'chore_rotations', 'house_events', 'comments'].includes(r.l.entity_type) ? 'chores' : 'money'),
         }]}
         empty={<EmptyState icon={Activity} title="No activity yet" />}
       />

@@ -1,4 +1,4 @@
-import { Activity, ArrowLeftRight, CalendarDays, ClipboardCheck, Home, LayoutDashboard, BarChart3, FolderOpen, Megaphone, MessagesSquare, Package, Receipt, Settings, ShoppingBag, Users, Wrench, type LucideIcon } from 'lucide-react'
+import { Activity, ArrowLeftRight, CalendarDays, ClipboardCheck, DoorOpen, Home, LayoutDashboard, BarChart3, FolderOpen, Megaphone, MessagesSquare, Package, Receipt, Settings, ShoppingBag, Users, Wrench, type LucideIcon } from 'lucide-react'
 
 export interface NavItem {
   to: string
@@ -18,6 +18,7 @@ export const NAV: NavItem[] = [
   { to: '/rent', label: 'Rent', icon: Home, group: 'money' },
   { to: '/bills', label: 'Bills & Utilities', short: 'Bills', icon: Receipt, group: 'money' },
   { to: '/expenses', label: 'Shared Expenses', short: 'Expenses', icon: ShoppingBag, group: 'money' },
+  { to: '/movein', label: 'Move-in payments', short: 'Move-in', icon: DoorOpen, group: 'money' },
   { to: '/chores', label: 'Chores', icon: ClipboardCheck, group: 'house' },
   { to: '/calendar', label: 'Calendar', icon: CalendarDays, group: 'house' },
   { to: '/notices', label: 'Notice board', short: 'Notices', icon: Megaphone, group: 'house', badge: 'notices' },
