@@ -25,13 +25,14 @@ const schema = z.object({
   paid_by: z.string().optional(),
   refundable: z.boolean(),
   refunded_on: z.string().optional(),
+  refund_amount: z.string().trim().refine((v) => !v || (isValidMoneyInput(v) && Number(v) > 0), 'Enter an amount like 1500.00').optional(),
   notes: z.string().trim().max(1000).optional(),
 })
 type In = z.input<typeof schema>
 
-export function MoveInForm({ open, onOpenChange, payment }: { open: boolean; onOpenChange: (o: boolean) => void; payment?: MoveInPayment }) {
+export function MoveInForm({ open, onOpenChange, payment, onCreated }: { open: boolean; onOpenChange: (o: boolean) => void; payment?: MoveInPayment; onCreated?: (id: string) => void }) {
   const { householdId, members, memberName } = useHousehold()
-  const add = useHouseRpc<Record<string, unknown>>('add_move_in_payment', 'Payment recorded')
+  const add = useHouseRpc<Record<string, unknown>, string>('add_move_in_payment', 'Payment recorded')
   const update = useHouseRpc<Record<string, unknown>>('update_move_in_payment', 'Payment updated')
   const form = useForm<In, unknown, z.output<typeof schema>>({ resolver: zodResolver(schema) })
 
@@ -39,22 +40,23 @@ export function MoveInForm({ open, onOpenChange, payment }: { open: boolean; onO
     if (!open) return
     form.reset(
       payment
-        ? { kind: payment.kind, title: payment.title ?? '', amount: String(payment.amount), paid_on: payment.paid_on ?? '', paid_by: payment.paid_by ?? NONE, refundable: payment.refundable, refunded_on: payment.refunded_on ?? '', notes: payment.notes ?? '' }
-        : { kind: 'booking', title: '', amount: '', paid_on: todayISO(), paid_by: NONE, refundable: false, refunded_on: '', notes: '' },
+        ? { kind: payment.kind, title: payment.title ?? '', amount: String(payment.amount), paid_on: payment.paid_on ?? '', paid_by: payment.paid_by ?? NONE, refundable: payment.refundable, refunded_on: payment.refunded_on ?? '', refund_amount: payment.refund_amount === null ? '' : String(payment.refund_amount), notes: payment.notes ?? '' }
+        : { kind: 'booking', title: '', amount: '', paid_on: todayISO(), paid_by: NONE, refundable: false, refunded_on: '', refund_amount: '', notes: '' },
     )
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open])
   const refundable = form.watch('refundable')
 
   const submit = form.handleSubmit(async (v) => {
+    if (v.refundable && v.refund_amount && Number(v.refund_amount) > Number(v.amount)) return form.setError('refund_amount', { message: 'More than you paid' })
     const payload = {
       p_kind: v.kind, p_title: v.title || null, p_amount: v.amount, p_paid_on: v.paid_on || null,
       p_paid_by: v.paid_by && v.paid_by !== NONE ? v.paid_by : null, p_refundable: v.refundable,
-      p_refunded_on: v.refundable ? v.refunded_on || null : null, p_notes: v.notes || null,
+      p_refunded_on: v.refundable ? v.refunded_on || null : null, p_refund_amount: v.refundable ? v.refund_amount || null : null, p_notes: v.notes || null,
     }
     try {
       if (payment) await update.mutateAsync({ p_payment: payment.id, ...payload })
-      else await add.mutateAsync({ p_household: householdId, ...payload })
+      else onCreated?.(await add.mutateAsync({ p_household: householdId, ...payload }))
       onOpenChange(false)
     } catch {
       /* toast shown */
@@ -93,9 +95,14 @@ export function MoveInForm({ open, onOpenChange, payment }: { open: boolean; onO
             Refundable when we move out
           </label>
           {refundable && (
-            <Field label="Refunded on (leave empty until you get it back)">
-              <Input type="date" {...form.register('refunded_on')} />
-            </Field>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field label="Amount to get back" error={e.refund_amount?.message} hint="Leave empty if it’s all of it">
+                <MoneyInput {...form.register('refund_amount')} />
+              </Field>
+              <Field label="Got it back on" hint="Leave empty until you do">
+                <Input type="date" {...form.register('refunded_on')} />
+              </Field>
+            </div>
           )}
           <Field label="Notes (optional)">
             <Textarea rows={2} placeholder="e.g. Paid to the agent, receipt in Documents" {...form.register('notes')} />

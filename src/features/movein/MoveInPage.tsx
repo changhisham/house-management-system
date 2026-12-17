@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
-import { DoorOpen, Pencil, Plus, Trash2, Undo2, Wallet } from 'lucide-react'
+import { useNavigate } from 'react-router-dom'
+import { DoorOpen, Plus, Undo2, Wallet } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { ConfirmDialog } from '@/components/common/ConfirmDialog'
 import { DataTable, type Column } from '@/components/common/DataTable'
 import { PageHeader } from '@/components/common/PageHeader'
 import { Money, StatCard, StatusBadge } from '@/components/common/display'
@@ -11,26 +11,21 @@ import { useOnline } from '@/hooks/useOnline'
 import { formatDate } from '@/lib/dates'
 import { toCents } from '@/lib/money'
 import type { MoveInPayment } from '@/lib/types'
-import { useHouseRpc } from '@/features/chores/api'
-import { MOVE_IN_KINDS, paymentName, useMoveInPayments } from './api'
+import { MOVE_IN_KINDS, paymentName, refundCents, useMoveInPayments } from './api'
 import { MoveInForm } from './MoveInForm'
 
 export default function MoveInPage() {
   const payments = useMoveInPayments()
   const online = useOnline()
   const { memberName } = useHousehold()
-  const [editing, setEditing] = useState<MoveInPayment | undefined>()
+  const navigate = useNavigate()
   const [open, setOpen] = useState(false)
-  const [toDelete, setToDelete] = useState<MoveInPayment | null>(null)
-  const remove = useHouseRpc<{ p_payment: string }>('delete_move_in_payment', 'Payment deleted')
 
   const stats = useMemo(() => {
     const rows = payments.data ?? []
     const sum = (list: MoveInPayment[]) => list.reduce((a, p) => a + toCents(p.amount), 0)
-    return { total: sum(rows), back: sum(rows.filter((p) => p.refundable && !p.refunded_on)) }
+    return { total: sum(rows), back: rows.filter((p) => !p.refunded_on).reduce((a, p) => a + refundCents(p), 0) }
   }, [payments.data])
-
-  const edit = (p?: MoveInPayment) => { setEditing(p); setOpen(true) }
 
   const columns: Column<MoveInPayment>[] = [
     {
@@ -45,21 +40,12 @@ export default function MoveInPage() {
     { key: 'date', header: 'Paid on', mobileHidden: true, value: (p) => p.paid_on ?? '', cell: (p) => formatDate(p.paid_on) },
     {
       key: 'refund', header: 'Refund', value: (p) => (p.refundable ? (p.refunded_on ? 2 : 1) : 0),
-      cell: (p) => (!p.refundable ? <span className="text-muted-foreground">—</span> : p.refunded_on ? <StatusBadge status="refunded" label={`Refunded ${formatDate(p.refunded_on, 'd MMM yy')}`} tone="green" /> : <StatusBadge status="held" label="Get back" tone="amber" />),
+      cell: (p) => (!p.refundable ? <span className="text-muted-foreground">—</span> : p.refunded_on ? <StatusBadge status="refunded" label={`Refunded ${formatDate(p.refunded_on, 'd MMM yy')}`} tone="green" /> : <StatusBadge status="held" label={`Get back RM ${(refundCents(p) / 100).toFixed(2)}`} tone="amber" />),
     },
     { key: 'amount', header: 'Amount', align: 'right', value: (p) => toCents(p.amount), cell: (p) => <Money value={p.amount} /> },
-    {
-      key: 'actions', header: '', align: 'right',
-      cell: (p) => (
-        <div className="flex justify-end gap-1" onClick={(e) => e.stopPropagation()}>
-          <Button size="icon" variant="ghost" className="size-8" aria-label="Edit" disabled={!online} onClick={() => edit(p)}><Pencil /></Button>
-          <Button size="icon" variant="ghost" className="size-8" aria-label="Delete" disabled={!online} onClick={() => setToDelete(p)}><Trash2 /></Button>
-        </div>
-      ),
-    },
   ]
 
-  const add = <Button onClick={() => edit()} disabled={!online}><Plus /> Record payment</Button>
+  const add = <Button onClick={() => setOpen(true)} disabled={!online}><Plus /> Record payment</Button>
   return (
     <>
       <PageHeader title="Move-in payments" description="What the house paid to get in: booking, deposits, advance rental and so on." actions={add} />
@@ -74,20 +60,11 @@ export default function MoveInPage() {
         onRetry={() => payments.refetch()}
         columns={columns}
         rowKey={(p) => p.id}
-        onRowClick={(p) => edit(p)}
+        onRowClick={(p) => navigate(`/movein/${p.id}`)}
         searchPlaceholder="Search payments…"
         empty={<EmptyState icon={DoorOpen} title="Nothing recorded yet" description="Note down what you paid when you moved in (booking, deposit, advance rental, security deposit) so you know what to get back when you leave." action={add} />}
       />
-      <MoveInForm open={open} onOpenChange={setOpen} payment={editing} />
-      <ConfirmDialog
-        open={Boolean(toDelete)}
-        onOpenChange={(o) => !o && setToDelete(null)}
-        title="Delete this payment?"
-        description={toDelete ? `“${paymentName(toDelete)}” will be removed from the record. The activity log keeps a note that it existed.` : ''}
-        confirmLabel="Delete"
-        destructive
-        onConfirm={() => remove.mutateAsync({ p_payment: toDelete!.id })}
-      />
+      <MoveInForm open={open} onOpenChange={setOpen} onCreated={(id) => navigate(`/movein/${id}`)} />
     </>
   )
 }

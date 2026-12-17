@@ -98,6 +98,7 @@ export function documentSource(d: Pick<DocumentRow, 'entity_type' | 'entity_id'>
     case 'transfer': return { label: 'Repayment', to: '/balances' }
     case 'chore': return { label: 'Chore', to: `/chores/${id}` }
     case 'maintenance': return { label: 'Repair', to: `/maintenance/${id}` }
+    case 'move_in': return { label: 'Move-in payment', to: `/movein/${id}` }
     case 'inventory': return { label: 'Inventory item', to: `/inventory/${id}` }
     case 'remark': return { label: 'Remark', to: `/remarks/${id}` }
     case 'announcement': return { label: 'Notice', to: `/notices/${id}` }

@@ -577,6 +577,7 @@ export interface MoveInPayment {
   paid_by: string | null
   refundable: boolean
   refunded_on: string | null
+  refund_amount: Numeric | null
   notes: string | null
   created_by: string | null
   created_at: string
