@@ -1,4 +1,4 @@
-import { Suspense, useEffect, useState } from 'react'
+import { Suspense, useEffect, useRef, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useTheme } from 'next-themes'
 import { ArrowLeftRight, CalendarPlus, Check, ClipboardCheck, Home, LogOut, FileUp, Download, Megaphone, Menu, MessagesSquare, Monitor, Moon, MoreHorizontal, Package, Plus, Receipt, ShoppingBag, Sun, UserRound, Wifi, WifiOff, Wrench } from 'lucide-react'
@@ -208,11 +208,27 @@ export function AppShell() {
   useChoreSync()
   useNotificationsLive()
   const { count: unreadNotices } = useUnreadNotices()
+  // A settings page's Back asks for More to open as it navigates; that request must survive the route change below.
+  const keepMore = useRef(false)
   useEffect(() => {
-    const open = () => setMoreOpen(true)
+    let timer: number | undefined
+    const open = () => {
+      keepMore.current = true
+      window.clearTimeout(timer)
+      timer = window.setTimeout(() => (keepMore.current = false), 1000)
+      setMoreOpen(true)
+    }
     window.addEventListener(OPEN_MORE_EVENT, open)
-    return () => window.removeEventListener(OPEN_MORE_EVENT, open)
+    return () => {
+      window.removeEventListener(OPEN_MORE_EVENT, open)
+      window.clearTimeout(timer)
+    }
   }, [])
+  // Swiping back (or any navigation) must never leave the full-screen More sheet stuck over the page.
+  useEffect(() => {
+    if (keepMore.current) keepMore.current = false
+    else setMoreOpen(false)
+  }, [location.pathname, location.search, location.key])
 
   const primary = items.filter((i) => MOBILE_PRIMARY.includes(i.to))
   const more = items.filter((i) => !MOBILE_PRIMARY.includes(i.to))
