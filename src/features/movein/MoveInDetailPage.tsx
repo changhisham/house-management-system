@@ -54,8 +54,8 @@ export default function MoveInDetailPage() {
         actions={<Button variant="outline" onClick={() => setEditing(true)} disabled={!online}><Pencil /> Edit</Button>}
       />
       <div className="grid gap-5 lg:grid-cols-[1fr_340px]">
-        <Card className="gap-5 p-5 lg:order-1">
-          <div className="grid gap-3 sm:grid-cols-3">
+        <Card className="gap-5 p-5">
+          <div className="grid grid-cols-[repeat(auto-fit,minmax(9.5rem,1fr))] gap-4">
             <div>
               <p className="text-xs uppercase tracking-wide text-muted-foreground">Paid</p>
               <Money value={p.amount} className="text-2xl font-semibold" />

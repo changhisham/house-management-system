@@ -24,7 +24,17 @@ export default function MoveInPage() {
   const stats = useMemo(() => {
     const rows = payments.data ?? []
     const sum = (list: MoveInPayment[]) => list.reduce((a, p) => a + toCents(p.amount), 0)
-    return { total: sum(rows), back: rows.filter((p) => !p.refunded_on).reduce((a, p) => a + refundCents(p), 0) }
+    // Per person: what they paid, what they still get back, and what they already got back.
+    const byPerson = new Map<string, { paid: number; back: number; got: number }>()
+    for (const p of rows) {
+      const k = p.paid_by ?? ''
+      const e = byPerson.get(k) ?? { paid: 0, back: 0, got: 0 }
+      e.paid += toCents(p.amount)
+      if (p.refunded_on) e.got += refundCents(p)
+      else e.back += refundCents(p)
+      byPerson.set(k, e)
+    }
+    return { total: sum(rows), back: rows.filter((p) => !p.refunded_on).reduce((a, p) => a + refundCents(p), 0), byPerson: [...byPerson.entries()].sort((a, b) => b[1].paid - a[1].paid) }
   }, [payments.data])
 
   const columns: Column<MoveInPayment>[] = [
@@ -53,6 +63,31 @@ export default function MoveInPage() {
         <StatCard label="Paid to move in" value={<Money cents={stats.total} />} hint={`${payments.data?.length ?? 0} payments recorded`} icon={Wallet} />
         <StatCard label="To get back" value={<Money cents={stats.back} />} hint="Refundable and not refunded yet" icon={Undo2} tone="amber" />
       </div>
+      {stats.byPerson.length > 0 && (
+        <div className="mb-6 overflow-hidden rounded-xl border">
+          <h2 className="border-b bg-muted/30 px-4 py-2.5 text-sm font-semibold">By housemate</h2>
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="text-left text-xs text-muted-foreground">
+                <th className="px-4 py-2 font-medium">Who paid</th>
+                <th className="px-2 py-2 text-right font-medium">Paid</th>
+                <th className="px-2 py-2 text-right font-medium">To get back</th>
+                <th className="px-4 py-2 text-right font-medium">Got back</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y">
+              {stats.byPerson.map(([id, e]) => (
+                <tr key={id || 'none'}>
+                  <td className="px-4 py-2.5 font-medium">{id ? memberName(id) : 'Not noted'}</td>
+                  <td className="px-2 py-2.5 text-right"><Money cents={e.paid} /></td>
+                  <td className="px-2 py-2.5 text-right"><Money cents={e.back} muted={e.back === 0} /></td>
+                  <td className="px-4 py-2.5 text-right"><Money cents={e.got} muted={e.got === 0} /></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
       <DataTable
         data={payments.data}
         isLoading={payments.isLoading}
