@@ -16,6 +16,7 @@ import { useOnline } from '@/hooks/useOnline'
 import { formatDate, formatDateTime, formatRelative } from '@/lib/dates'
 import { supabase } from '@/lib/supabase'
 import type { ActivityLog, Chore } from '@/lib/types'
+import { WhatsAppReminder } from '@/features/reminders/WhatsAppReminder'
 import { CHORE_CATEGORIES, CHORE_STATUS_LABEL, isOpen, priorityLabel, useChore, useHouseRpc, useHouseKey } from './api'
 import { CategoryIcon, ChoreStatusBadge, CompleteDialog, DueText, ReassignDialog } from './ChoreParts'
 import { ChoreForm } from './ChoreForm'
@@ -123,6 +124,7 @@ export default function ChoreDetailPage() {
                   <p className="font-semibold text-muted-foreground">{open ? 'Unassigned: anyone can pick it up' : '—'}</p>
                 )}
               </div>
+              {open && assignee && <WhatsAppReminder memberId={assignee.id} text={`“${c.title}” is yours to do${c.due_date ? `, due ${formatDate(c.due_date, 'EEE d MMM')}` : ''}.`} />}
             </div>
             {c.status_note && <p className="rounded-lg bg-muted/50 p-3 text-sm">“{c.status_note}”</p>}
             {c.description && <p className="whitespace-pre-wrap text-sm">{c.description}</p>}

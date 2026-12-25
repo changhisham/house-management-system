@@ -9,7 +9,7 @@ import { signIn, users } from './helpers'
 
 const PAGES = [
   '/', '/balances', '/rent', '/bills', '/bills?tab=repeating', '/expenses', '/chores', '/chores?tab=rotations', '/chores?tab=history',
-  '/calendar', '/calendar?view=agenda', '/notices', '/remarks', '/maintenance', '/inventory', '/documents', '/reports', '/notifications',
+  '/calendar', '/calendar?view=agenda', '/notices', '/notes', '/remarks', '/maintenance', '/inventory', '/documents', '/reports', '/notifications',
   '/members', '/activity', '/settings', '/settings?tab=profile', '/settings?tab=security', '/settings?tab=household', '/settings?tab=money',
   '/settings?tab=reminders', '/settings?tab=notifications', '/settings?tab=categories', '/settings?tab=appearance',
 ]
@@ -24,6 +24,7 @@ const FORMS: Array<{ page: string; open: RegExp; split?: boolean; menu?: RegExp 
   { page: '/inventory', open: /^Add item$/ },
   { page: '/remarks', open: /^Raise something$/ },
   { page: '/notices', open: /^Post notice$/ },
+  { page: '/notes', open: /^Add note$/ },
   { page: '/members', open: /^Invite housemate$/ },
   { page: '/chores', open: /^New/, menu: /One-off chore/ },
   { page: '/chores', open: /^New/, menu: /Rotation/ },

@@ -13,11 +13,12 @@ import { useHousehold } from '@/hooks/useHousehold'
 import { newIdempotencyKey } from '@/hooks/useData'
 import { useOnline } from '@/hooks/useOnline'
 import { formatDate, formatDateTime, todayISO } from '@/lib/dates'
-import { fromCents, isValidMoneyInput, parseMoneyInput, toCents } from '@/lib/money'
+import { formatMoney, fromCents, isValidMoneyInput, parseMoneyInput, toCents } from '@/lib/money'
 import type { RentPayment, RentPeriod } from '@/lib/types'
 import { methodLabel, PAYMENT_METHODS, useFinanceRpc, useRentContributions, useRentPayments, useRentPeriod } from '@/features/finance/api'
 import { Field, MemberSelect, MoneyInput, OptionSelect, VoidDialog } from '@/features/finance/forms'
 import { TransferDialog, type TransferPreset } from '@/features/finance/TransferDialog'
+import { WhatsAppReminder } from '@/features/reminders/WhatsAppReminder'
 import { RENT_STATUS_LABEL, RentProgress, monthLabel } from './RentPage'
 
 export default function RentDetailPage() {
@@ -99,9 +100,12 @@ export default function RentDetailPage() {
                       <Money value={c.amount} className="font-medium" />
                       <StatusBadge status={c.is_collector || out === 0 ? 'settled' : toCents(c.paid) > 0 ? 'partial' : 'open'} label={c.is_collector ? 'Collector' : out === 0 ? 'Paid' : toCents(c.paid) > 0 ? `RM ${fromCents(out)} left` : 'Owing'} />
                       {canPay && (
-                        <Button size="sm" variant="outline" onClick={() => setRepay({ from: c.member_id, to: p.collector_member_id, amountCents: out, obligationId: c.obligation_id! })}>
-                          Record payment
-                        </Button>
+                        <>
+                          <WhatsAppReminder memberId={c.member_id} text={`you owe ${memberName(p.collector_member_id)} ${formatMoney(out)} for ${monthLabel(p.period_month)} rent, due ${formatDate(p.due_date)}.`} />
+                          <Button size="sm" variant="outline" onClick={() => setRepay({ from: c.member_id, to: p.collector_member_id, amountCents: out, obligationId: c.obligation_id! })}>
+                            Record payment
+                          </Button>
+                        </>
                       )}
                     </li>
                   )

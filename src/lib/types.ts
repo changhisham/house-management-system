@@ -565,6 +565,16 @@ export interface RecurringRun {
 
 // ---------- Move-in payments ----------
 
+export interface HouseNote {
+  id: string
+  household_id: string
+  title: string
+  body: string
+  created_by: string | null
+  created_at: string
+  updated_at: string
+}
+
 export type MoveInKind = 'booking' | 'deposit' | 'advance_rent' | 'security_deposit' | 'utility_deposit' | 'key_deposit' | 'agency_fee' | 'other'
 
 export interface MoveInPayment {

@@ -16,6 +16,7 @@ import { daysUntil, formatDate, formatDateTime } from '@/lib/dates'
 import { describeSchedule } from '@/lib/chores/rotation'
 import { cn } from '@/lib/utils'
 import type { Chore, ChoreRotation } from '@/lib/types'
+import { WhatsAppGroupReminder } from '@/features/reminders/WhatsAppReminder'
 import { CHORE_CATEGORIES, CHORE_STATUS_LABEL, choreDueIn, isOpen, useChores, useHouseRpc, useRotations } from './api'
 import { CategoryIcon, ChoreRow, useQuickDone } from './ChoreParts'
 import { ChoreForm } from './ChoreForm'
@@ -96,7 +97,7 @@ export default function ChoresPage() {
 }
 
 function Board({ chores, isLoading, error, retry, onNew, onNewRotation }: { chores?: Chore[]; isLoading: boolean; error: unknown; retry: () => void; onNew: () => void; onNewRotation: () => void }) {
-  const { me } = useHousehold()
+  const { me, memberName } = useHousehold()
   const online = useOnline()
   const [scope, setScope] = useState<'all' | 'mine'>('all')
   const { done, pending } = useQuickDone()
@@ -113,16 +114,24 @@ function Board({ chores, isLoading, error, retry, onNew, onNewRotation }: { chor
     ].filter((g) => g.items.length)
   }, [chores, scope, me?.id])
 
+  // The group hears about everyone's overdue chores and this week's, whichever filter is on.
+  const groupLines = (chores ?? [])
+    .filter((c) => (choreDueIn(c) ?? Infinity) <= 6)
+    .map((c) => `${c.assigned_member_id ? memberName(c.assigned_member_id) : 'Anyone'}: ${c.title} (${choreDueIn(c)! < 0 ? 'overdue, ' : ''}due ${formatDate(c.due_date, 'EEE d MMM')})`)
+
   if (isLoading) return <LoadingState rows={5} />
   if (error) return <ErrorState error={error} onRetry={retry} />
   return (
     <div className="space-y-6">
-      <div className="inline-flex rounded-lg border bg-card p-0.5 text-sm" role="group" aria-label="Show chores for">
-        {(['all', 'mine'] as const).map((s) => (
-          <button key={s} type="button" onClick={() => setScope(s)} aria-pressed={scope === s} className={cn('rounded-md px-3 py-1 font-medium text-muted-foreground', scope === s && 'bg-muted text-foreground')}>
-            {s === 'all' ? 'Everyone' : 'Mine + unassigned'}
-          </button>
-        ))}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="inline-flex rounded-lg border bg-card p-0.5 text-sm" role="group" aria-label="Show chores for">
+          {(['all', 'mine'] as const).map((s) => (
+            <button key={s} type="button" onClick={() => setScope(s)} aria-pressed={scope === s} className={cn('rounded-md px-3 py-1 font-medium text-muted-foreground', scope === s && 'bg-muted text-foreground')}>
+              {s === 'all' ? 'Everyone' : 'Mine + unassigned'}
+            </button>
+          ))}
+        </div>
+        <WhatsAppGroupReminder title="HomeBase reminder: chores" lines={groupLines} />
       </div>
       {groups.length === 0 ? (
         <EmptyState

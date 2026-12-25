@@ -20,6 +20,7 @@ import {
   methodLabel, sourceLabel, sourcePath, useAdjustments, useFinanceRpc, useMemberBalances, useObligations, usePairBalances, useTransfers,
 } from '@/features/finance/api'
 import { TransferDialog, type TransferPreset } from '@/features/finance/TransferDialog'
+import { WhatsAppGroupReminder, WhatsAppReminder } from '@/features/reminders/WhatsAppReminder'
 import { AdjustmentDialog } from './AdjustmentDialog'
 
 export default function BalancesPage() {
@@ -144,7 +145,11 @@ export default function BalancesPage() {
 
       <div className="mt-8 grid gap-8 lg:grid-cols-2">
         {/* Who owes whom */}
-        <Section title="Who owes whom" description="Net between each pair, after everything recorded so far.">
+        <Section
+          title="Who owes whom"
+          description="Net between each pair, after everything recorded so far."
+          actions={<WhatsAppGroupReminder title="HomeBase reminder: who owes whom" lines={(pairs.data ?? []).map((p) => `${memberName(p.debtor_member_id)} owes ${memberName(p.creditor_member_id)} ${formatMoney(toCents(p.amount))}`)} />}
+        >
           {pairs.isLoading ? (
             <LoadingState rows={3} />
           ) : (pairs.data ?? []).length === 0 ? (
@@ -162,7 +167,8 @@ export default function BalancesPage() {
                       {forward > 0 && backward > 0 && <span className="block text-xs text-muted-foreground">Debts go both ways — net them off to tidy up.</span>}
                     </p>
                     <Money value={p.amount} className="font-semibold" />
-                    <div className="flex gap-1.5">
+                    <div className="flex flex-wrap gap-1.5">
+                      <WhatsAppReminder memberId={p.debtor_member_id} text={`you owe ${memberName(p.creditor_member_id)} ${formatMoney(toCents(p.amount))}.`} />
                       {forward > 0 && backward > 0 && (
                         <Button size="sm" variant="ghost" disabled={!online || netOff.isPending} onClick={() => netOff.mutate({ p_household: p.household_id, p_a: p.debtor_member_id, p_b: p.creditor_member_id })}>
                           <GitMerge /> Net off

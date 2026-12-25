@@ -4,8 +4,9 @@ import { Link } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
 import { MemberAvatar, Money, StatusBadge } from '@/components/common/display'
 import { EmptyState, LoadingState } from '@/components/common/states'
+import { WhatsAppReminder } from '@/features/reminders/WhatsAppReminder'
 import { useHousehold } from '@/hooks/useHousehold'
-import { toCents } from '@/lib/money'
+import { formatMoney, toCents } from '@/lib/money'
 import type { Obligation } from '@/lib/types'
 
 export function ObligationList({ obligations, isLoading, emptyText, onPay }: { obligations: Obligation[] | undefined; isLoading?: boolean; emptyText: string; onPay?: (o: Obligation) => void }) {
@@ -41,9 +42,12 @@ export function ObligationList({ obligations, isLoading, emptyText, onPay }: { o
               )}
             </div>
             {canPay && (
-              <Button size="sm" variant="outline" onClick={() => onPay!(o)}>
-                Record repayment
-              </Button>
+              <>
+                <WhatsAppReminder memberId={o.debtor_member_id} text={`you owe ${memberName(o.creditor_member_id)} ${formatMoney(out)} for “${o.description}”.`} />
+                <Button size="sm" variant="outline" onClick={() => onPay!(o)}>
+                  Record repayment
+                </Button>
+              </>
             )}
           </li>
         )
