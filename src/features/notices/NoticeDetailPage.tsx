@@ -2,10 +2,11 @@ import { useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { Pencil, Pin, PinOff, Trash2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { Card } from '@/components/ui/card'
 import { Attachments } from '@/components/common/Attachments'
 import { CommentThread } from '@/components/common/Comments'
 import { ConfirmDialog } from '@/components/common/ConfirmDialog'
-import { PageHeader, Section, SideLayout } from '@/components/common/PageHeader'
+import { PageHeader } from '@/components/common/PageHeader'
 import { MemberAvatar, StatusBadge } from '@/components/common/display'
 import { ErrorState, PageLoading } from '@/components/common/states'
 import { useHousehold } from '@/hooks/useHousehold'
@@ -50,34 +51,40 @@ export default function NoticeDetailPage() {
           </>
         }
       />
-      <SideLayout
-        aside={<>
-          <Section title="Read by">
-            <ul className="rows">
+      <div className="grid gap-5 lg:grid-cols-[1fr_320px]">
+        <div className="space-y-6">
+          <Card className="gap-4 p-5">
+            <div className="flex items-center gap-2.5">
+              <MemberAvatar name={memberName(n.author_member_id)} color={member(n.author_member_id)?.color} />
+              <div>
+                <p className="text-sm font-medium">{memberName(n.author_member_id)}</p>
+                <p className="text-xs text-muted-foreground">{formatDateTime(n.created_at)}{n.edited_at && ` · edited ${formatRelative(n.edited_at)}`}</p>
+              </div>
+            </div>
+            <p className="whitespace-pre-wrap break-words">{n.body}</p>
+          </Card>
+          <Card className="p-5">
+            <CommentThread targetType="announcement" targetId={n.id} />
+          </Card>
+        </div>
+        <div className="space-y-5">
+          <Card className="gap-3 p-4">
+            <h3 className="text-sm font-semibold">Read by</h3>
+            <ul className="space-y-2">
               {members.map((m) => (
-                <li key={m.id} className="flex items-center gap-2.5 px-3 py-2 text-sm">
+                <li key={m.id} className="flex items-center gap-2.5 text-sm">
                   <MemberAvatar name={memberName(m.id)} color={m.color} size="sm" />
                   <span className="flex-1">{memberName(m.id)}</span>
                   {readBy.has(m.id) ? <span className="text-xs text-success" title={formatDateTime(readBy.get(m.id))}>Read {formatRelative(readBy.get(m.id))}</span> : <span className="text-xs text-muted-foreground">Not yet</span>}
                 </li>
               ))}
             </ul>
-          </Section>
-          <Attachments householdId={householdId} entityType="announcement" entityId={n.id} canEdit={online && mine} label="Attachments" />
-        </>}
-      >
-          <div className="space-y-5">
-            <div className="flex items-center gap-2.5">
-              <MemberAvatar name={memberName(n.author_member_id)} color={member(n.author_member_id)?.color} />
-              <div>
-                <p className="text-sm font-medium">{memberName(n.author_member_id)}</p>
-                <p className="text-xs text-muted-foreground">{formatDateTime(n.created_at)}{n.edited_at && `, edited ${formatRelative(n.edited_at)}`}</p>
-              </div>
-            </div>
-            <p className="max-w-[68ch] whitespace-pre-wrap break-words leading-relaxed">{n.body}</p>
-          </div>
-          <CommentThread targetType="announcement" targetId={n.id} />
-      </SideLayout>
+          </Card>
+          <Card className="gap-0 p-4">
+            <Attachments householdId={householdId} entityType="announcement" entityId={n.id} canEdit={online && mine} label="Attachments" />
+          </Card>
+        </div>
+      </div>
       <NoticeForm open={editing} onOpenChange={setEditing} notice={n} />
       <ConfirmDialog open={deleting} onOpenChange={setDeleting} title={`Delete “${n.title}”?`} description="It’s removed from the board for everyone, along with its comments." confirmLabel="Delete notice" destructive onConfirm={() => remove.mutateAsync({ p_announcement: n.id })} />
     </>

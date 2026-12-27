@@ -3,8 +3,9 @@
  * v_cost_lines / v_member_costs (costs only) and v_transfers (repayments,
  * reported separately and never added to spending).
  */
+import { parseDate, startOfMonthISO } from './dates'
 import { toCents, type Cents } from './money'
-import type { Chore, CostLine, MemberCost, Transfer } from './types'
+import type { Bill, Chore, CostLine, MemberCost, Transfer } from './types'
 
 export interface Range {
   start: string
@@ -87,6 +88,35 @@ export function summarizeMembers(all: MemberCost[], memberIds: string[], r: Rang
     map.set(row.member_id, m)
   }
   return [...map.values()].map((m) => ({ ...m, diffCents: m.paidCents - m.shareCents }))
+}
+
+/** First day of the month a bill is for: when its billing period ends, else when it's due, else when it was added. */
+export function billMonth(b: Pick<Bill, 'billing_end' | 'due_date' | 'created_at'>): string {
+  return startOfMonthISO(parseDate(b.billing_end ?? b.due_date ?? b.created_at)!)
+}
+
+export interface MonthShare {
+  memberId: string
+  rentCents: Cents
+  /** Share of each bill, by bill id. */
+  bills: Record<string, Cents>
+  totalCents: Cents
+}
+
+/** Rent and bill shares per person. Someone who has left still shows if they have a share. */
+export function monthShares(costs: MemberCost[], memberIds: string[]): MonthShare[] {
+  const empty = (memberId: string): MonthShare => ({ memberId, rentCents: 0, bills: {}, totalCents: 0 })
+  const map = new Map(memberIds.map((id) => [id, empty(id)]))
+  for (const c of costs) {
+    const share = toCents(c.share)
+    if (!share || c.kind === 'expense') continue
+    const m = map.get(c.member_id) ?? empty(c.member_id)
+    if (c.kind === 'rent') m.rentCents += share
+    else m.bills[c.source_id] = (m.bills[c.source_id] ?? 0) + share
+    m.totalCents += share
+    map.set(c.member_id, m)
+  }
+  return [...map.values()]
 }
 
 export interface TransferSummary {

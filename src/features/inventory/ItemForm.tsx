@@ -68,7 +68,7 @@ export function ItemForm({ open, onOpenChange, item, onSaved }: { open: boolean;
     ...(expenses.data ?? [])
       .filter((e) => e.status === 'recorded' || e.id === item?.expense_id)
       .slice(0, 60)
-      .map((e) => ({ value: e.id, label: `${e.description}, ${formatMoney(toCents(e.amount))}, ${formatDate(e.spent_on, 'd MMM yy')}` })),
+      .map((e) => ({ value: e.id, label: `${e.description} · ${formatMoney(toCents(e.amount))} · ${formatDate(e.spent_on, 'd MMM yy')}` })),
   ]
 
   const onExpense = (id: string) => {

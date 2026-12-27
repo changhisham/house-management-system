@@ -2,9 +2,10 @@ import { useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { CheckCircle2, Pencil, Trash2, Undo2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { Card } from '@/components/ui/card'
 import { Attachments } from '@/components/common/Attachments'
 import { ConfirmDialog } from '@/components/common/ConfirmDialog'
-import { PageHeader, SideLayout } from '@/components/common/PageHeader'
+import { PageHeader } from '@/components/common/PageHeader'
 import { KeyValue, Money, StatusBadge } from '@/components/common/display'
 import { ErrorState, PageLoading } from '@/components/common/states'
 import { useAuth } from '@/hooks/useAuth'
@@ -49,29 +50,27 @@ export default function MoveInDetailPage() {
         back={{ to: '/movein', label: 'Move-in payments' }}
         title={paymentName(p)}
         badge={!p.refundable ? undefined : p.refunded_on ? <StatusBadge status="refunded" label="Refunded" tone="green" /> : <StatusBadge status="held" label="To get back" tone="amber" />}
-        description={[p.title ? MOVE_IN_KINDS[p.kind] : null, p.paid_on ? `Paid ${formatDate(p.paid_on)}` : null].filter(Boolean).join(', ')}
+        description={[p.title ? MOVE_IN_KINDS[p.kind] : null, p.paid_on ? `Paid ${formatDate(p.paid_on)}` : null].filter(Boolean).join(' · ')}
         actions={<Button variant="outline" onClick={() => setEditing(true)} disabled={!online}><Pencil /> Edit</Button>}
       />
-      <SideLayout
-        aside={<Attachments householdId={householdId} entityType="move_in" entityId={p.id} category="receipt" canEdit={online} label="Receipts" />}
-      >
-        <div className="space-y-5">
+      <div className="grid gap-5 lg:grid-cols-[1fr_340px]">
+        <Card className="gap-5 p-5">
           <div className="grid grid-cols-[repeat(auto-fit,minmax(9.5rem,1fr))] gap-4">
             <div>
-              <p className="text-sm text-muted-foreground">Paid</p>
-              <Money value={p.amount} className="title text-2xl" />
+              <p className="text-xs uppercase tracking-wide text-muted-foreground">Paid</p>
+              <Money value={p.amount} className="text-2xl font-semibold" />
             </div>
             <div>
-              <p className="text-sm text-muted-foreground">{p.refunded_on ? 'Got back' : 'To get back'}</p>
-              <Money cents={back} className="title text-2xl" muted={!p.refundable} />
+              <p className="text-xs uppercase tracking-wide text-muted-foreground">{p.refunded_on ? 'Got back' : 'To get back'}</p>
+              <Money cents={back} className="text-2xl font-semibold" muted={!p.refundable} />
             </div>
             <div>
-              <p className="text-sm text-muted-foreground">Not coming back</p>
-              <Money cents={lost} className="title text-2xl" muted={lost === 0} />
+              <p className="text-xs uppercase tracking-wide text-muted-foreground">Not coming back</p>
+              <Money cents={lost} className="text-2xl font-semibold" muted={lost === 0} />
             </div>
           </div>
-          {!p.refundable && <p className="rounded-lg bg-muted p-3 text-sm text-muted-foreground">This one isn’t refundable.</p>}
-          {p.refundable && p.refunded_on && <p className="flex items-center gap-2 rounded-lg bg-success/10 p-3 text-sm"><CheckCircle2 className="size-4 text-success" /> Got it back on {formatDate(p.refunded_on)}.</p>}
+          {!p.refundable && <p className="rounded-lg bg-muted/50 p-3 text-sm text-muted-foreground">This one isn’t refundable.</p>}
+          {p.refundable && p.refunded_on && <p className="flex items-center gap-2 rounded-lg border border-success/30 bg-success/5 p-3 text-sm"><CheckCircle2 className="size-4 text-success" /> Got it back on {formatDate(p.refunded_on)}.</p>}
           <KeyValue items={[['Paid by', p.paid_by ? memberName(p.paid_by) : 'Not noted'], ['Paid on', p.paid_on ? formatDate(p.paid_on) : '—']]} />
           {p.notes && <p className="whitespace-pre-wrap text-sm">{p.notes}</p>}
           <div className="flex flex-wrap gap-2 border-t pt-4">
@@ -80,8 +79,9 @@ export default function MoveInDetailPage() {
               : <Button size="sm" onClick={() => setRefunded(todayISO())} disabled={!online || update.isPending}><CheckCircle2 /> Got it back today</Button>)}
             {(isOwner || p.created_by === session?.user.id) && <Button size="sm" variant="ghost" className="ml-auto text-destructive hover:text-destructive" onClick={() => setDeleting(true)} disabled={!online}><Trash2 /> Delete</Button>}
           </div>
-        </div>
-      </SideLayout>
+        </Card>
+        <Attachments householdId={householdId} entityType="move_in" entityId={p.id} category="receipt" canEdit={online} label="Receipts" />
+      </div>
       <MoveInForm open={editing} onOpenChange={setEditing} payment={p} />
       <ConfirmDialog
         open={deleting}

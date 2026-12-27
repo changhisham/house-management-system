@@ -2,12 +2,13 @@ import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { Archive, ArchiveRestore, HandCoins, Loader2, Pencil, ShieldAlert, ShieldCheck, Trash2, Wrench } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { Card } from '@/components/ui/card'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import { Attachments } from '@/components/common/Attachments'
 import { ConfirmDialog } from '@/components/common/ConfirmDialog'
-import { PageHeader, Section, SideLayout } from '@/components/common/PageHeader'
+import { PageHeader } from '@/components/common/PageHeader'
 import { KeyValue, Money, StatusBadge } from '@/components/common/display'
 import { ErrorState, LoadingState, PageLoading } from '@/components/common/states'
 import { EntityTimeline, type Describe } from '@/components/common/Timeline'
@@ -21,7 +22,7 @@ import { PRIORITY_OPTIONS, useHouseRpc } from '@/features/chores/api'
 import { ISSUE_CATEGORY_OPTIONS, RESPONSIBILITY_OPTIONS } from '@/features/house/api'
 import { IssueStatusBadge } from '@/features/maintenance/MaintenancePage'
 import { CONDITIONS, ITEM_CATEGORIES, OWNERSHIP, useInventoryItem, useItemIssues, warrantyDays } from './api'
-import { WarrantyText } from './InventoryPage'
+import { ItemIcon, WarrantyText } from './InventoryPage'
 import { ItemForm } from './ItemForm'
 
 const ISSUE_FOR: Partial<Record<InventoryItem['category'], IssueCategory>> = { appliance: 'appliance', kitchen: 'appliance', electronics: 'appliance', furniture: 'furniture', bathroom: 'plumbing' }
@@ -97,7 +98,7 @@ export default function ItemDetailPage() {
         back={{ to: '/inventory', label: 'Inventory' }}
         title={it.name}
         badge={gone ? <StatusBadge status="disposed" label="Gone" tone="gray" /> : <StatusBadge status={it.condition} label={CONDITIONS[it.condition].label} tone={CONDITIONS[it.condition].tone} />}
-        description={[ITEM_CATEGORIES[it.category].label, it.location].filter(Boolean).join(', ')}
+        description={[ITEM_CATEGORIES[it.category].label, it.location].filter(Boolean).join(' · ')}
         actions={
           <>
             {!gone && <Button variant="outline" onClick={() => setRepair(true)} disabled={!online}><Wrench /> Report repair</Button>}
@@ -105,34 +106,29 @@ export default function ItemDetailPage() {
           </>
         }
       />
-      <SideLayout
-        aside={<>
-          <Attachments householdId={householdId} entityType="inventory" entityId={it.id} category="warranty" accept="image/*,application/pdf" canEdit={online} label="Receipt, warranty and manual" />
-          <Section title="History">
-            <EntityTimeline entityId={it.id} describe={describe} />
-          </Section>
-        </>}
-      >
-          <div className="space-y-5">
+      <div className="grid gap-5 lg:grid-cols-[1fr_340px]">
+        <div className="space-y-6">
+          <Card className="gap-5 p-5">
             <div className="flex items-center gap-3">
+              <ItemIcon item={it} className="size-10" />
               <div className="min-w-0 flex-1">
-                <p className="text-sm text-muted-foreground">Belongs to</p>
+                <p className="text-xs uppercase tracking-wide text-muted-foreground">Belongs to</p>
                 <p className="font-semibold">{it.ownership === 'personal' ? memberName(it.owner_member_id) : OWNERSHIP[it.ownership].label}</p>
               </div>
-              {it.purchase_price !== null && <div className="text-right"><p className="text-sm text-muted-foreground">Paid</p><Money value={it.purchase_price} className="text-lg font-semibold" /></div>}
+              {it.purchase_price !== null && <div className="text-right"><p className="text-xs uppercase tracking-wide text-muted-foreground">Paid</p><Money value={it.purchase_price} className="text-lg font-semibold" /></div>}
             </div>
             {w !== null && (
-              <div className={w < 0 ? 'flex items-center gap-2 rounded-lg bg-muted p-3 text-sm text-muted-foreground' : w <= 30 ? 'flex items-center gap-2 rounded-lg bg-warning/12 p-3 text-sm' : 'flex items-center gap-2 rounded-lg bg-success/10 p-3 text-sm'}>
+              <div className={w < 0 ? 'flex items-center gap-2 rounded-lg bg-muted/50 p-3 text-sm text-muted-foreground' : w <= 30 ? 'flex items-center gap-2 rounded-lg border border-warning/30 bg-warning/5 p-3 text-sm' : 'flex items-center gap-2 rounded-lg border border-success/30 bg-success/5 p-3 text-sm'}>
                 {w < 0 ? <ShieldAlert className="size-4" /> : <ShieldCheck className={w <= 30 ? 'size-4 text-warning' : 'size-4 text-success'} />}
                 <span>Warranty: <WarrantyText item={it} /></span>
               </div>
             )}
-            {gone && <p className="rounded-lg bg-muted p-3 text-sm">Gone since {formatDateTime(it.disposed_at)}{it.disposal_note ? `: “${it.disposal_note}”` : ''}</p>}
+            {gone && <p className="rounded-lg bg-muted/50 p-3 text-sm">Gone since {formatDateTime(it.disposed_at)}{it.disposal_note ? `: “${it.disposal_note}”` : ''}</p>}
             {it.notes && <p className="whitespace-pre-wrap text-sm">{it.notes}</p>}
             <KeyValue
               items={[
                 ['Quantity', String(it.quantity)],
-                ['Bought', it.purchase_date ? `${formatDate(it.purchase_date)}${it.purchased_from ? `, ${it.purchased_from}` : ''}` : it.purchased_from ?? '—'],
+                ['Bought', it.purchase_date ? `${formatDate(it.purchase_date)}${it.purchased_from ? ` · ${it.purchased_from}` : ''}` : it.purchased_from ?? '—'],
                 ['Model / serial', it.serial_number ?? '—'],
                 ['Shared expense', it.expense_id ? <Link key="e" to={`/expenses/${it.expense_id}`} className="inline-flex items-center gap-1 text-primary hover:underline"><HandCoins className="size-3.5" /> View expense</Link> : '—'],
               ]}
@@ -141,15 +137,16 @@ export default function ItemDetailPage() {
               <Button size="sm" variant="ghost" onClick={() => (gone ? dispose.mutate({ p_item: it.id, p_disposed: false }) : setDisposing(true))} disabled={!online || dispose.isPending}>{gone ? <><ArchiveRestore /> Back in the house</> : <><Archive /> Mark as gone</>}</Button>
               {(isOwner || it.created_by === session?.user.id) && <Button size="sm" variant="ghost" className="ml-auto text-destructive hover:text-destructive" onClick={() => setDeleting(true)} disabled={!online}><Trash2 /> Delete</Button>}
             </div>
-          </div>
-          <Section title="Repairs">
+          </Card>
+          <Card className="gap-3 p-5">
+            <h3 className="flex items-center gap-2 text-sm font-semibold"><Wrench className="size-4 text-muted-foreground" /> Repairs</h3>
             {issues.isLoading ? <LoadingState rows={2} /> : !issues.data?.length ? (
               <p className="text-sm text-muted-foreground">No repairs so far.</p>
             ) : (
-              <ul className="rows">
+              <ul className="divide-y rounded-lg border">
                 {issues.data.map((i) => (
                   <li key={i.id}>
-                    <Link to={`/maintenance/${i.id}`} className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm hover:bg-muted">
+                    <Link to={`/maintenance/${i.id}`} className="flex items-center gap-3 px-3 py-2.5 text-sm hover:bg-muted/40">
                       <span className="min-w-0 flex-1"><span className="block truncate font-medium">{i.title}</span><span className="text-xs text-muted-foreground">{formatDate(i.created_at)}</span></span>
                       {i.actual_cost !== null && <Money value={i.actual_cost} className="text-xs" />}
                       <IssueStatusBadge issue={i} />
@@ -158,8 +155,18 @@ export default function ItemDetailPage() {
                 ))}
               </ul>
             )}
-          </Section>
-      </SideLayout>
+          </Card>
+        </div>
+        <div className="space-y-5">
+          <Card className="gap-0 p-4">
+            <Attachments householdId={householdId} entityType="inventory" entityId={it.id} category="warranty" accept="image/*,application/pdf" canEdit={online} label="Receipt, warranty & manual" />
+          </Card>
+          <Card className="gap-3 p-4">
+            <h3 className="text-sm font-semibold">History</h3>
+            <EntityTimeline entityId={it.id} describe={describe} />
+          </Card>
+        </div>
+      </div>
       <ItemForm open={editing} onOpenChange={setEditing} item={it} />
       <ReportRepairDialog item={it} open={repair} onOpenChange={setRepair} />
       <ConfirmDialog open={disposing} onOpenChange={setDisposing} title={`Mark ${it.name} as gone?`} description="It stays in the history (with its receipts and repairs) but drops off the active list." confirmLabel="Mark as gone" requireReason reasonLabel="What happened to it? e.g. sold, broke, someone took it when moving out" onConfirm={(note) => dispose.mutateAsync({ p_item: it.id, p_disposed: true, p_note: note })} />

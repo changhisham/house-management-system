@@ -1,6 +1,6 @@
 import { useRef } from 'react'
 import { Link, useLocation } from 'react-router-dom'
-import { ChevronRight, X } from 'lucide-react'
+import { ChevronRight, Home, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Sheet, SheetClose, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { AppVersion, NavRowGroup, type NavRow } from '@/components/common/NavRows'
@@ -66,7 +66,7 @@ export function MoreSheet({ open, onOpenChange, items }: { open: boolean; onOpen
           description: DESCRIPTIONS[i.to],
           icon: i.icon,
           active: location.pathname.startsWith(i.to),
-          trailing: i.badge === 'notices' && unread > 0 ? <span className="min-w-5 rounded-full bg-primary px-1.5 text-center text-[11px] font-semibold leading-5 text-primary-foreground" aria-label={`${unread} unread`}>{unread}</span> : undefined,
+          trailing: i.badge === 'notices' && unread > 0 ? <span className="min-w-5 rounded-full bg-primary px-1.5 text-center text-[10px] font-semibold leading-5 text-primary-foreground" aria-label={`${unread} unread`}>{unread}</span> : undefined,
         })),
     }))
     .filter((g) => g.rows.length > 0)
@@ -96,7 +96,7 @@ export function MoreSheet({ open, onOpenChange, items }: { open: boolean; onOpen
         <div className="sticky top-0 z-10 bg-popover pt-safe">
           <SheetHeader className="flex-row items-start justify-between gap-3 border-b px-4 pt-4 pb-3">
             <div>
-              <SheetTitle className="title text-[1.625rem]">More</SheetTitle>
+              <SheetTitle className="text-2xl font-semibold tracking-tight">More</SheetTitle>
               <SheetDescription>Everything else in your house</SheetDescription>
             </div>
             <SheetClose asChild>
@@ -105,14 +105,17 @@ export function MoreSheet({ open, onOpenChange, items }: { open: boolean; onOpen
           </SheetHeader>
         </div>
 
-        <div className="space-y-8 px-4 pt-4 pb-8">
+        <div className="space-y-6 px-4 pt-4 pb-8">
           {household && (
-            <Link to="/members" onClick={close} className="flex items-center gap-3 rounded-xl bg-sidebar p-4 transition-colors active:bg-accent">
+            <Link to="/members" onClick={close} className="flex items-center gap-3 rounded-2xl border bg-card p-4 transition-colors active:bg-accent">
+              <span className="flex size-12 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
+                <Home className="size-6" />
+              </span>
               <span className="min-w-0 flex-1">
-                <span className="title block truncate text-lg">{household.name}</span>
+                <span className="block truncate font-semibold">{household.name}</span>
                 <span className="mt-1 flex items-center gap-2 text-xs text-muted-foreground">
                   <span className="flex -space-x-1.5">
-                    {members.slice(0, 4).map((m) => <MemberAvatar key={m.id} name={memberDisplayName(m)} color={m.color} size="sm" className="ring-2 ring-sidebar" />)}
+                    {members.slice(0, 4).map((m) => <MemberAvatar key={m.id} name={memberDisplayName(m)} color={m.color} size="sm" className="ring-2 ring-card" />)}
                   </span>
                   {members.length} {members.length === 1 ? 'housemate' : 'housemates'}
                 </span>

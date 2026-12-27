@@ -1,8 +1,9 @@
 /** Who owes what for one bill / expense / rent month, with live repayment status. */
+import { ArrowRight } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
 import { MemberAvatar, Money, StatusBadge } from '@/components/common/display'
-import { LoadingState } from '@/components/common/states'
+import { EmptyState, LoadingState } from '@/components/common/states'
 import { WhatsAppReminder } from '@/features/reminders/WhatsAppReminder'
 import { useHousehold } from '@/hooks/useHousehold'
 import { formatMoney, toCents } from '@/lib/money'
@@ -12,9 +13,9 @@ export function ObligationList({ obligations, isLoading, emptyText, onPay }: { o
   const { memberName, member, me } = useHousehold()
   if (isLoading) return <LoadingState rows={2} />
   const list = (obligations ?? []).filter((o) => !o.reversed_at)
-  if (!list.length) return <p className="py-3 text-sm text-muted-foreground">{emptyText}</p>
+  if (!list.length) return <EmptyState title={emptyText} className="py-6" />
   return (
-    <ul className="rows">
+    <ul className="divide-y rounded-xl border">
       {list.map((o) => {
         const d = member(o.debtor_member_id)
         const out = toCents(o.outstanding)
@@ -25,10 +26,11 @@ export function ObligationList({ obligations, isLoading, emptyText, onPay }: { o
             <div className="min-w-0 flex-1 text-sm">
               <p className="flex items-center gap-1.5">
                 <span className="font-medium">{memberName(o.debtor_member_id)}</span>
-                <span className="text-muted-foreground">owes {memberName(o.creditor_member_id)}</span>
+                <ArrowRight className="size-3.5 text-muted-foreground" />
+                <span>{memberName(o.creditor_member_id)}</span>
               </p>
               <p className="text-xs text-muted-foreground">
-                Share <Money value={o.amount} />, repaid <Money value={o.allocated} />
+                Share <Money value={o.amount} /> · repaid <Money value={o.allocated} />
               </p>
             </div>
             <div className="text-right">

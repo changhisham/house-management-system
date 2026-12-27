@@ -4,7 +4,7 @@ import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { z } from 'zod'
-import { Home, Link2, Loader2, LogOut } from 'lucide-react'
+import { Home, Link2, Loader2, LogOut, Users } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -48,7 +48,7 @@ export function WelcomePage() {
 
   return (
     <AuthLayout
-      title={firstName ? `Hi ${firstName}` : 'Welcome to HomeBase'}
+      title={firstName ? `Hi ${firstName} 👋` : 'Welcome to HomeBase'}
       subtitle="Let’s get your shared house set up."
       footer={
         <button type="button" onClick={() => signOut()} className="inline-flex items-center gap-1.5 hover:text-foreground">
@@ -61,20 +61,24 @@ export function WelcomePage() {
           <button
             type="button"
             onClick={() => setMode('create')}
-            className="flex w-full items-start gap-3 rounded-xl border p-4 text-left transition-colors outline-none hover:border-primary hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/40"
+            className="flex w-full items-start gap-3 rounded-xl border p-4 text-left transition-colors hover:border-primary/50 hover:bg-primary/5"
           >
-            <Home className="mt-0.5 size-5 shrink-0 text-primary" />
+            <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/12 text-primary">
+              <Home className="size-4" />
+            </span>
             <span>
               <span className="block font-medium">Set up our house</span>
               <span className="block text-sm text-muted-foreground">You’ll be the owner and can invite your housemates.</span>
             </span>
           </button>
-          <div className="flex items-start gap-3 px-4 py-2">
-            <Link2 className="mt-0.5 size-5 shrink-0 text-muted-foreground" />
+          <div className="flex items-start gap-3 rounded-xl border border-dashed p-4">
+            <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground">
+              <Link2 className="size-4" />
+            </span>
             <span>
               <span className="block font-medium">Joining a housemate?</span>
               <span className="block text-sm text-muted-foreground">
-                Ask them for your invite link from the Housemates page, then open it while signed in as {profile?.email}.
+                Ask them for your invite link from <em>Housemates → Invite</em>, then open it while signed in as {profile?.email}.
               </span>
             </span>
           </div>
@@ -180,7 +184,12 @@ export function AcceptInvitePage() {
         </>
       }
     >
-      <p className="mb-5 text-sm">Share bills, rent, chores and house updates with your housemates.</p>
+      <div className="mb-4 flex items-center gap-3 rounded-xl border bg-muted/30 p-3">
+        <span className="flex size-9 items-center justify-center rounded-lg bg-primary/12 text-primary">
+          <Users className="size-4" />
+        </span>
+        <p className="text-sm">Share bills, rent, chores and house updates with your housemates.</p>
+      </div>
       {!session ? (
         <div className="grid gap-2">
           <Button asChild className="h-10">
