@@ -50,7 +50,7 @@ function MemberOrder({ order, onChange, nextId, onNext, error }: { order: string
         {order.map((id, i) => {
           const m = member(id)
           return (
-            <li key={id} className={cn('flex items-center gap-2 px-2.5 py-2 text-sm', nextId === id && 'bg-primary/5')}>
+            <li key={id} className={cn('flex items-center gap-2 px-2.5 py-2 text-sm', nextId === id && 'bg-accent')}>
               <span className="w-5 text-center text-xs tabular text-muted-foreground">{i + 1}</span>
               <MemberAvatar name={memberDisplayName(m)} color={m?.color} size="sm" />
               <span className="flex-1 truncate">{memberDisplayName(m)}</span>
@@ -82,7 +82,7 @@ function MemberOrder({ order, onChange, nextId, onNext, error }: { order: string
 
 export function RotationForm({ open, onOpenChange, rotation, onSaved }: { open: boolean; onOpenChange: (o: boolean) => void; rotation?: ChoreRotation; onSaved?: (id: string) => void }) {
   const { householdId, members, settings, memberName } = useHousehold()
-  const create = useHouseRpc<Record<string, unknown>, string>('create_chore_rotation', 'Rotation created — turns are on the board')
+  const create = useHouseRpc<Record<string, unknown>, string>('create_chore_rotation', 'Rotation created. Turns are on the board.')
   const update = useHouseRpc<Record<string, unknown>>('update_chore_rotation', 'Rotation updated')
   const form = useForm<In, unknown, z.output<typeof schema>>({ resolver: zodResolver(schema) })
   const [order, setOrder] = useState<string[]>([])

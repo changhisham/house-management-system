@@ -1,15 +1,14 @@
 import { useState } from 'react'
-import { Check, Copy, Crown, Link2, Loader2, Mail, MessageCircle, MoreVertical, Pencil, Phone, Send, UserMinus, UserPlus, X } from 'lucide-react'
+import { Check, Copy, Crown, Link2, Loader2, Mail, MessageCircle, MoreVertical, Pencil, UserMinus, UserPlus, X } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
-import { Card } from '@/components/ui/card'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { Input } from '@/components/ui/input'
 import { ConfirmDialog } from '@/components/common/ConfirmDialog'
 import { PageHeader, Section } from '@/components/common/PageHeader'
 import { MemberAvatar, Money, StatusBadge } from '@/components/common/display'
-import { EmptyState, LoadingState } from '@/components/common/states'
+import { LoadingState } from '@/components/common/states'
 import { memberDisplayName, useHousehold } from '@/hooks/useHousehold'
 import { useMut, useRows, rpc } from '@/hooks/useData'
 import { useOnline } from '@/hooks/useOnline'
@@ -44,30 +43,33 @@ export default function MembersPage() {
     <>
       <PageHeader
         title="Housemates"
-        description={`Everyone living at ${household?.name ?? 'your house'}. All housemates see shared records; the owner manages membership.`}
+        description={`Everyone living at ${household?.name ?? 'your house'}. Everyone sees shared records; the owner manages who lives here.`}
         actions={isOwner && <Button onClick={() => setInviteOpen(true)} disabled={!online}><UserPlus /> Invite housemate</Button>}
       />
-      <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+      <ul className="rows border-t">
         {members.map((m) => (
-          <Card key={m.id} className="gap-3 p-4">
-            <div className="flex items-start gap-3">
-              <MemberAvatar name={memberDisplayName(m)} color={m.color} size="lg" />
-              <div className="min-w-0 flex-1">
-                <p className="flex items-center gap-1.5 truncate font-semibold">
-                  {memberDisplayName(m)} {m.id === me?.id && <span className="text-xs font-normal text-muted-foreground">(you)</span>}
-                </p>
-                {m.profile?.full_name && m.profile.display_name && <p className="truncate text-xs text-muted-foreground">{m.profile.full_name}</p>}
-                <div className="mt-1 flex flex-wrap gap-1.5">
-                  <StatusBadge status={m.role} label={m.role === 'owner' ? 'Owner' : 'Housemate'} />
-                </div>
-              </div>
-              {(isOwner || m.id === me?.id) && (
+          <li key={m.id} className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-4 gap-y-3 px-3 py-4 md:grid-cols-[auto_minmax(0,5fr)_minmax(0,6fr)_7rem_7rem_2rem]">
+            <MemberAvatar name={memberDisplayName(m)} color={m.color} size="lg" />
+            <div className="min-w-0">
+              <h2 className="truncate font-semibold">{memberDisplayName(m)} {m.id === me?.id && <span className="text-sm font-normal text-muted-foreground">(you)</span>}</h2>
+              <p className="truncate text-sm text-muted-foreground">{[m.profile?.display_name && m.profile.full_name, m.role === 'owner' ? 'House owner' : null].filter(Boolean).join(', ') || 'Housemate'}</p>
+            </div>
+            <div className="min-w-0 text-sm max-md:col-span-2 max-md:col-start-2 max-md:row-start-2">
+              <a href={`mailto:${m.profile?.email}`} className="block truncate hover:underline">{m.profile?.email}</a>
+              {m.profile?.phone ? <a href={`tel:${m.profile.phone}`} className="text-muted-foreground hover:text-foreground">{m.profile.phone}</a> : <span className="text-muted-foreground">No phone added</span>}
+            </div>
+            <dl className="contents text-sm max-md:col-span-2 max-md:col-start-2 max-md:flex max-md:gap-8">
+              <div><dt className="text-xs text-muted-foreground">Rent share</dt><dd><Money value={m.default_rent_contribution} muted /></dd></div>
+              <div><dt className="text-xs text-muted-foreground">Joined</dt><dd>{formatDate(m.joined_at)}</dd></div>
+            </dl>
+            {(isOwner || m.id === me?.id) && (
+              <div className="max-md:col-start-3 max-md:row-start-1 md:col-start-6">
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
                     <Button size="icon-sm" variant="ghost" aria-label={`Options for ${memberDisplayName(m)}`} disabled={!online}><MoreVertical /></Button>
                   </DropdownMenuTrigger>
-                  <DropdownMenuContent align="end">
-                    <DropdownMenuItem onClick={() => setEditing(m)}><Pencil /> {isOwner ? 'Edit rent & colour' : 'Change colour'}</DropdownMenuItem>
+                  <DropdownMenuContent align="end" className="w-52">
+                    <DropdownMenuItem onClick={() => setEditing(m)}><Pencil /> {isOwner ? 'Edit rent and colour' : 'Change colour'}</DropdownMenuItem>
                     {isOwner && m.role !== 'owner' && (
                       <>
                         <DropdownMenuItem onClick={() => setPromoting(m)}><Crown /> Make owner</DropdownMenuItem>
@@ -77,27 +79,21 @@ export default function MembersPage() {
                     )}
                   </DropdownMenuContent>
                 </DropdownMenu>
-              )}
-            </div>
-            <dl className="grid gap-1.5 text-sm">
-              <div className="flex items-center gap-2 text-muted-foreground"><Mail className="size-3.5" /> <a href={`mailto:${m.profile?.email}`} className="truncate hover:text-foreground">{m.profile?.email}</a></div>
-              <div className="flex items-center gap-2 text-muted-foreground"><Phone className="size-3.5" /> {m.profile?.phone ? <a href={`tel:${m.profile.phone}`} className="hover:text-foreground">{m.profile.phone}</a> : <span>No phone added</span>}</div>
-              <div className="flex justify-between border-t pt-2"><dt className="text-muted-foreground">Usual rent share</dt><dd><Money value={m.default_rent_contribution} muted /></dd></div>
-              <div className="flex justify-between"><dt className="text-muted-foreground">Joined</dt><dd>{formatDate(m.joined_at)}</dd></div>
-            </dl>
-          </Card>
+              </div>
+            )}
+          </li>
         ))}
-      </div>
-      {totalRent > 0 && <p className="mt-3 text-xs text-muted-foreground">Usual rent shares add up to <Money cents={totalRent} />. They pre-fill each new rent month; past months keep their own snapshot.</p>}
+      </ul>
+      {totalRent > 0 && <p className="mt-3 border-t pt-3 text-sm text-muted-foreground">Rent shares add up to <Money cents={totalRent} className="font-medium text-foreground" />. They pre-fill each new rent month; past months don’t change.</p>}
 
       {isOwner && (
-        <Section title="Pending invitations" description="Links expire after 7 days and aren’t stored. Lost one? Get a new link. Wrong address? Change the email.">
+        <Section className="mt-10" title="Pending invitations" description="Links expire after 7 days and aren’t stored. Lost one? Get a new link. Wrong address? Change the email.">
           {invitations.isLoading ? (
             <LoadingState rows={1} />
           ) : !invitations.data?.length ? (
-            <EmptyState icon={Send} title="No pending invitations" className="py-6" />
+            <p className="py-3 text-sm text-muted-foreground">No one is waiting to join.</p>
           ) : (
-            <ul className="divide-y rounded-xl border bg-card">
+            <ul className="rows">
               {invitations.data.map((i) => {
                 const expired = new Date(i.expires_at) < new Date()
                 return (
@@ -105,7 +101,7 @@ export default function MembersPage() {
                     <Mail className="size-4 text-muted-foreground" />
                     <div className="min-w-0 flex-1">
                       <p className="truncate font-medium">{i.email}</p>
-                      <p className="text-xs text-muted-foreground">Sent {formatRelative(i.created_at)} · {expired ? 'expired' : `expires ${formatDate(i.expires_at)}`}</p>
+                      <p className="text-xs text-muted-foreground">Sent {formatRelative(i.created_at)}, {expired ? 'expired' : `expires ${formatDate(i.expires_at)}`}</p>
                     </div>
                     <StatusBadge status={expired ? 'expired' : 'pending'} />
                     <div className="flex flex-wrap gap-1">
@@ -122,8 +118,8 @@ export default function MembersPage() {
       )}
 
       {former.length > 0 && (
-        <Section title="Former housemates" description="Kept so past bills and balances stay accurate.">
-          <ul className="divide-y rounded-xl border bg-card">
+        <Section className="mt-10" title="Former housemates" description="Kept so past bills and balances stay accurate.">
+          <ul className="rows">
             {former.map((m) => (
               <li key={m.id} className="flex items-center gap-3 px-3 py-2.5 text-sm opacity-75">
                 <MemberAvatar name={memberDisplayName(m)} color={m.color} size="sm" />
@@ -172,7 +168,7 @@ function ShareInviteLink({ link, email }: { link: string; email: string }) {
   return (
     <div className="space-y-3">
       <div className="flex gap-2">
-        <Input readOnly value={link} onFocus={(e) => e.target.select()} className="font-mono text-xs" />
+        <Input readOnly value={link} onFocus={(e) => e.target.select()} className="text-xs" />
         <Button variant="outline" size="icon" onClick={copy} aria-label="Copy link">{copied ? <Check /> : <Copy />}</Button>
       </div>
       <div className="grid grid-cols-2 gap-2">

@@ -53,7 +53,8 @@ jobs:
       - run: npm ci
       - uses: supabase/setup-cli@v1
         with:
-          version: latest
+          # Not "latest": looking that up hits GitHub's shared rate limit and fails the job.
+          version: 3.8.0
       - name: Install Chromium
         run: npx playwright install --with-deps chromium
       - name: Start Supabase, load demo data, run Playwright

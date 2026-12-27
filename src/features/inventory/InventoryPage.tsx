@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
-import { Package, Plus, ShieldCheck, Wallet } from 'lucide-react'
+import { Package, Plus } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { DataTable, type Column } from '@/components/common/DataTable'
 import { PageHeader } from '@/components/common/PageHeader'
-import { Money, StatCard, StatusBadge } from '@/components/common/display'
+import { Money, StatusBadge } from '@/components/common/display'
 import { EmptyState } from '@/components/common/states'
 import { useHousehold } from '@/hooks/useHousehold'
 import { useOnline } from '@/hooks/useOnline'
@@ -14,12 +14,12 @@ import type { InventoryItem } from '@/lib/types'
 import { CONDITIONS, ITEM_CATEGORIES, OWNERSHIP, useInventory, warrantyDays } from './api'
 import { ItemForm } from './ItemForm'
 
-export function ItemIcon({ item, className = 'size-8' }: { item: Pick<InventoryItem, 'category'>; className?: string }) {
+export function ItemIcon({ item, className = 'size-5' }: { item: Pick<InventoryItem, 'category'>; className?: string }) {
   const meta = ITEM_CATEGORIES[item.category] ?? ITEM_CATEGORIES.other
   const Icon = meta.icon
   return (
-    <span className={`flex ${className} shrink-0 items-center justify-center rounded-lg`} style={{ backgroundColor: `color-mix(in oklch, ${meta.color} 16%, transparent)`, color: meta.color }} aria-hidden="true">
-      <Icon className="size-4" />
+    <span className={`inline-flex ${className} shrink-0 items-center justify-center text-muted-foreground`} title={meta.label} aria-hidden="true">
+      <Icon className="size-4.5" />
     </span>
   )
 }
@@ -52,10 +52,9 @@ export default function InventoryPage() {
     const rows = (items.data ?? []).filter((i) => i.status === 'in_use')
     const ending = rows.filter((i) => { const d = warrantyDays(i); return d !== null && d >= 0 && d <= 60 })
     return {
-      count: rows.length,
       sharedValue: rows.filter((i) => i.ownership === 'shared' && i.purchase_price !== null).reduce((a, i) => a + toCents(i.purchase_price!) * i.quantity, 0),
-      underWarranty: rows.filter((i) => (warrantyDays(i) ?? -1) >= 0).length,
       ending,
+      rooms: [...new Set((items.data ?? []).map((i) => i.location).filter((l): l is string => Boolean(l)))].sort((a, b) => a.localeCompare(b)),
     }
   }, [items.data])
 
@@ -67,7 +66,7 @@ export default function InventoryPage() {
           <ItemIcon item={i} />
           <div className="min-w-0">
             <p className="truncate font-medium">{i.name}{i.quantity > 1 && <span className="ml-1 text-muted-foreground">×{i.quantity}</span>}</p>
-            <p className="truncate text-xs text-muted-foreground">{[ITEM_CATEGORIES[i.category].label, i.location].filter(Boolean).join(' · ')}</p>
+            <p className="truncate text-xs text-muted-foreground">{ITEM_CATEGORIES[i.category].label}</p>
           </div>
         </div>
       ),
@@ -82,11 +81,11 @@ export default function InventoryPage() {
   return (
     <>
       <PageHeader title="Inventory" description="What’s in the house, whose it is, and where the warranty is." actions={<Button onClick={() => setOpen(true)} disabled={!online}><Plus /> Add item</Button>} />
-      <div className="mb-6 grid gap-3 sm:grid-cols-3">
-        <StatCard label="Items in the house" value={stats.count} hint="Shared, personal and the landlord’s" icon={Package} />
-        <StatCard label="Shared items’ value" value={<Money cents={stats.sharedValue} />} hint="What you paid together" icon={Wallet} tone="blue" />
-        <StatCard label="Under warranty" value={stats.underWarranty} hint={stats.ending.length ? `${stats.ending.length} ending within 60 days` : 'None ending soon'} icon={ShieldCheck} tone={stats.ending.length ? 'amber' : 'green'} />
-      </div>
+      {stats.ending.length > 0 && (
+        <p className="mb-6 rounded-xl bg-warning/12 px-4 py-3 text-sm text-warning">
+          Warranty ending within 60 days: {stats.ending.map((i) => i.name).join(', ')}
+        </p>
+      )}
       <DataTable
         data={items.data}
         isLoading={items.isLoading}
@@ -95,9 +94,12 @@ export default function InventoryPage() {
         columns={columns}
         rowKey={(i) => i.id}
         onRowClick={(i) => navigate(`/inventory/${i.id}`)}
-        searchPlaceholder="Search items, rooms, serial numbers…"
+        searchPlaceholder="Search items, rooms, serial numbers"
         initialSort={{ key: 'name', dir: 'asc' }}
         rowClassName={(i) => (i.status === 'disposed' ? 'opacity-55' : undefined)}
+        pageSize={25}
+        groupBy={{ label: (i) => i.location || 'No room noted', order: stats.rooms, summary: (rows) => `${rows.length} item${rows.length === 1 ? '' : 's'}` }}
+        footer={() => stats.sharedValue > 0 && <span className="text-muted-foreground">Shared things you bought together: <Money cents={stats.sharedValue} className="font-medium text-foreground" /></span>}
         filters={[
           { key: 'status', label: 'In the house', options: [{ value: 'in_use', label: 'In the house' }, { value: 'disposed', label: 'Gone' }], value: (i) => i.status },
           { key: 'own', label: 'Ownership', options: Object.entries(OWNERSHIP).map(([value, o]) => ({ value, label: o.label })), value: (i) => i.ownership },

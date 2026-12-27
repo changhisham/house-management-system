@@ -3,7 +3,6 @@ import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-do
 import { useTheme } from 'next-themes'
 import { Archive, ArchiveRestore, Check, ChevronLeft, Loader2, LogOut, Monitor, Moon, Plus, Sun, Trash2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { Card } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Switch } from '@/components/ui/switch'
 import { formatMoney, toCents } from '@/lib/money'
@@ -11,7 +10,7 @@ import { NavRowGroup } from '@/components/common/NavRows'
 import { openMoreSheet } from '@/components/layout/MoreSheet'
 import { SETTINGS_SECTIONS, settingsPath, type SettingsSection } from './sections'
 import { ConfirmDialog } from '@/components/common/ConfirmDialog'
-import { PageHeader } from '@/components/common/PageHeader'
+import { PageHeader, Section } from '@/components/common/PageHeader'
 import { useAuth } from '@/hooks/useAuth'
 import { useHousehold } from '@/hooks/useHousehold'
 import { useMut, rpc } from '@/hooks/useData'
@@ -40,39 +39,51 @@ export default function SettingsPage() {
   const [params] = useSearchParams()
   const navigate = useNavigate()
   const location = useLocation()
-  const section = SETTINGS_SECTIONS.find((x) => x.value === params.get('tab'))
-  if (!section) {
-    return (
-      <>
-        <PageHeader title="Settings" description="Your profile, your house, money, chores and reminders." />
-        <div className="max-w-2xl space-y-6">
-          <NavRowGroup rows={SETTINGS_SECTIONS.map((x) => ({ to: settingsPath(x.value), label: x.label, description: x.description, icon: x.icon }))} />
-        </div>
-      </>
-    )
-  }
+  const chosen = SETTINGS_SECTIONS.find((x) => x.value === params.get('tab'))
+  // Wider screens always have a section open beside the menu; phones get the menu on its own first.
+  const section = chosen ?? SETTINGS_SECTIONS[0]
   const Screen = SCREENS[section.value]
   return (
     <>
+      <div className={chosen ? 'hidden md:block' : undefined}>
+        <PageHeader title="Settings" description="Your profile, your house, money, chores and reminders." />
+      </div>
+      {!chosen && (
+        <NavRowGroup className="border-t md:hidden" rows={SETTINGS_SECTIONS.map((x) => ({ to: settingsPath(x.value), label: x.label, description: x.description, icon: x.icon }))} />
+      )}
       {/* Phones: one compact row. Back returns to where you were, with More open (settings live there). */}
-      <div className="mb-4 flex items-center gap-2 md:hidden">
-        <Button variant="ghost" size="icon" className="-ml-2 size-9 rounded-full" aria-label="Back to More" onClick={() => {
-          if (location.key !== 'default') navigate(-1)
-          else navigate('/')
-          openMoreSheet()
-        }}>
-          <ChevronLeft className="size-5" />
-        </Button>
-        <h1 className="text-xl font-semibold tracking-tight">{section.label}</h1>
+      {chosen && (
+        <div className="mb-5 flex items-center gap-2 md:hidden">
+          <Button variant="ghost" size="icon" className="-ml-2" aria-label="Back to More" onClick={() => {
+            if (location.key !== 'default') navigate(-1)
+            else navigate('/')
+            openMoreSheet()
+          }}>
+            <ChevronLeft className="size-5" />
+          </Button>
+          <h1 className="title text-xl">{section.label}</h1>
+        </div>
+      )}
+      <div className={cn('gap-10 md:grid md:grid-cols-[13rem_minmax(0,1fr)]', !chosen && 'hidden')}>
+        <nav aria-label="Settings" className="hidden md:block">
+          <ul className="space-y-px">
+            {SETTINGS_SECTIONS.map((x) => (
+              <li key={x.value}>
+                <Link to={settingsPath(x.value)} aria-current={x.value === section.value ? 'page' : undefined} className={cn('flex h-9 items-center gap-2.5 rounded-lg px-2.5 text-sm outline-none transition-colors hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/40', x.value === section.value && 'bg-accent font-semibold text-accent-foreground hover:bg-accent')}>
+                  <x.icon className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" /> {x.label}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </nav>
+        <div className="min-w-0 md:border-l md:pl-10">
+          <div className="mb-6 hidden md:block">
+            <h2 className="title text-xl">{section.label}</h2>
+            <p className="mt-0.5 text-sm text-muted-foreground">{section.description}</p>
+          </div>
+          <Screen />
+        </div>
       </div>
-      {/* Wider screens: back to the Settings menu, with a full header. */}
-      <div className="hidden md:block">
-        <Link to="/settings" className="-ml-1 mb-3 inline-flex items-center gap-1 rounded-md px-1 py-0.5 text-sm text-muted-foreground hover:text-foreground">
-          <ChevronLeft className="size-4" /> Settings
-        </Link>
-        <PageHeader title={section.label} description={section.description} />
-      </div>
-      <Screen />
     </>
   )
 }
@@ -92,13 +103,13 @@ function ProfileSettings() {
     { success: 'Profile saved', invalidate: [['household']], onSuccess: () => { refreshProfile(); refetch() } },
   )
   return (
-    <Card className="max-w-xl gap-4 p-5">
+    <div className="flex max-w-xl flex-col gap-5">
       <Field label="Full name"><Input value={form.full_name} maxLength={120} onChange={(e) => setForm({ ...form, full_name: e.target.value })} /></Field>
       <Field label="Short name" hint="What housemates see on balances and bills, e.g. “Ben”."><Input value={form.display_name} maxLength={40} onChange={(e) => setForm({ ...form, display_name: e.target.value })} /></Field>
       <Field label="Phone (optional)" error={phoneInvalid ? 'Enter a valid phone number, e.g. +60 12-345 6789' : undefined}><Input type="tel" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} placeholder="+60 12-345 6789" /></Field>
       <Field label="Email"><Input value={profile?.email ?? ''} disabled /></Field>
       <Button className="self-start" onClick={() => save.mutate(undefined)} disabled={!online || save.isPending || phoneInvalid}>{save.isPending && <Loader2 className="animate-spin" />} Save profile</Button>
-    </Card>
+    </div>
   )
 }
 
@@ -120,8 +131,8 @@ function HouseholdSettingsTab() {
   const del = useMut(() => rpc('delete_household', { p_household: householdId, p_confirm_name: confirmName }), { success: 'House deleted', invalidate: [['household']], onSuccess: () => navigate('/welcome') })
 
   return (
-    <div className="max-w-xl space-y-5">
-      <Card className="gap-4 p-5">
+    <div className="max-w-xl space-y-9">
+      <div className="flex flex-col gap-5">
         <Field label="House name"><Input value={name} maxLength={80} disabled={!isOwner} onChange={(e) => setName(e.target.value)} /></Field>
         <Field label="Address"><Input value={address} maxLength={300} disabled={!isOwner} onChange={(e) => setAddress(e.target.value)} /></Field>
         <Field label="Currency"><Input value="MYR (RM)" disabled /></Field>
@@ -130,9 +141,9 @@ function HouseholdSettingsTab() {
         ) : (
           <p className="text-xs text-muted-foreground">Only the house owner can change these.</p>
         )}
-      </Card>
-      <Card className="gap-3 border-destructive/30 p-5">
-        <h3 className="text-sm font-semibold text-destructive">Danger zone</h3>
+      </div>
+      <div className="space-y-3 border-t pt-6">
+        <h3 className="text-[0.9375rem] font-semibold">{isOwner ? 'Delete house' : 'Leave house'}</h3>
         {me?.role !== 'owner' && (
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="text-sm text-muted-foreground">Leave this house. Your history stays so balances remain correct.</p>
@@ -145,7 +156,7 @@ function HouseholdSettingsTab() {
             <Button variant="destructive" onClick={() => setDeleting(true)} disabled={!online}><Trash2 /> Delete house</Button>
           </div>
         )}
-      </Card>
+      </div>
       <ConfirmDialog open={leaving} onOpenChange={setLeaving} title="Leave this house?" description="You’ll lose access straight away. Settle any balances with your housemates first." confirmLabel="Leave" destructive onConfirm={() => leave.mutateAsync(undefined)} />
       <ConfirmDialog
         open={deleting}
@@ -180,12 +191,12 @@ function MoneySettings() {
     { success: 'Settings saved', invalidate: [['household']], onSuccess: refetch },
   )
   return (
-    <Card className="max-w-xl gap-4 p-5">
+    <div className="flex max-w-xl flex-col gap-5">
       <Field label="Rent due day" hint="Day of the month (1–28) used for new rent months."><Input type="number" min={1} max={28} value={s.rent_due_day} disabled={!isOwner} onChange={(e) => setS({ ...s, rent_due_day: e.target.value })} /></Field>
       <Field label="Default split for bills & expenses">
         <OptionSelect options={[{ value: 'equal', label: 'Equally' }, { value: 'percentage', label: 'By percentage' }, { value: 'custom', label: 'Custom amounts' }]} value={s.default_split_method} onChange={(v) => isOwner && setS({ ...s, default_split_method: v })} />
       </Field>
-      <div className="space-y-3 rounded-lg border p-3">
+      <div className="space-y-3 border-y py-4">
         <label className="flex cursor-pointer items-center justify-between gap-3">
           <span>
             <span className="block text-sm font-medium">Set up each month’s rent automatically</span>
@@ -200,7 +211,7 @@ function MoneySettings() {
             </Field>
             <div className="rounded-md bg-muted/40 p-2.5 text-xs">
               {totalCents > 0 ? (
-                <>Monthly total <strong className="text-foreground">{formatMoney(totalCents)}</strong>: {sharers.map((x) => memberName(x.id) + ' ' + formatMoney(toCents(x.default_rent_contribution))).join(' · ')}</>
+                <>Monthly total <strong className="text-foreground">{formatMoney(totalCents)}</strong>: {sharers.map((x) => memberName(x.id) + ' ' + formatMoney(toCents(x.default_rent_contribution))).join(', ')}</>
               ) : (
                 <>Nobody has a usual rent share yet.</>
               )}{' '}
@@ -215,7 +226,7 @@ function MoneySettings() {
       ) : (
         <p className="text-xs text-muted-foreground">Only the house owner can change these.</p>
       )}
-    </Card>
+    </div>
   )
 }
 
@@ -235,7 +246,7 @@ function ReminderSettings() {
     { success: 'Settings saved', invalidate: [['household']], onSuccess: refetch },
   )
   return (
-    <Card className="max-w-xl gap-4 p-5">
+    <div className="flex max-w-xl flex-col gap-5">
       <Field label="Remind about chores (days before due)" hint="The default for chores and rotations. Each one can override it. 0 = on the day."><Input type="number" min={0} max={14} value={s.chore_reminder_days} disabled={!isOwner} onChange={(e) => setS({ ...s, chore_reminder_days: e.target.value })} /></Field>
       <Field label="Remind about bills & rent (days before due)" hint="Unpaid bills and rent due this soon show in the reminders bell and are highlighted on the dashboard."><Input type="number" min={0} max={30} value={s.reminder_days_before} disabled={!isOwner} onChange={(e) => setS({ ...s, reminder_days_before: e.target.value })} /></Field>
       <Field label="Calendar weeks start on">
@@ -250,7 +261,7 @@ function ReminderSettings() {
         <span className="text-muted-foreground">Chore rotations (who takes turns, how often) are managed on the Chores page.</span>
         <Button size="sm" variant="outline" onClick={() => navigate('/chores?tab=rotations')}>Manage rotations</Button>
       </div>
-    </Card>
+    </div>
   )
 }
 
@@ -258,7 +269,7 @@ const CAT_COLORS = ['#fbbf24', '#60a5fa', '#a78bfa', '#34d399', '#fb923c', '#f47
 
 function CategorySettings() {
   return (
-    <div className="grid gap-5 lg:grid-cols-2">
+    <div className="grid gap-10 xl:grid-cols-2">
       <CategoryList kind="bill" title="Bill categories" />
       <CategoryList kind="expense" title="Expense categories" />
     </div>
@@ -279,9 +290,8 @@ function CategoryList({ kind, title }: { kind: 'bill' | 'expense'; title: string
   const rename = useMut(async (v: { id: string; name: string }) => unwrap(await supabase.from(table).update({ name: v.name }).eq('id', v.id)), { invalidate: key, success: 'Renamed' })
 
   return (
-    <Card className="gap-3 p-5">
-      <h3 className="text-sm font-semibold">{title}</h3>
-      <ul className="divide-y rounded-xl border">
+    <Section title={title}>
+      <ul className="rows">
         {(cats.data ?? []).map((c) => (
           <li key={c.id} className={cn('flex items-center gap-2 px-3 py-2', c.is_archived && 'opacity-50')}>
             <span className="size-3 shrink-0 rounded-full" style={{ backgroundColor: c.color }} />
@@ -299,7 +309,7 @@ function CategoryList({ kind, title }: { kind: 'bill' | 'expense'; title: string
           </li>
         ))}
       </ul>
-      <div className="flex gap-2">
+      <div className="mt-3 flex gap-2">
         <div className="flex items-center gap-1">
           {CAT_COLORS.slice(0, 4).map((c) => (
             <button key={c} type="button" onClick={() => setColor(c)} className="size-5 rounded-full" style={{ backgroundColor: c, boxShadow: color === c ? `0 0 0 2px var(--background), 0 0 0 3px ${c}` : undefined }} aria-label={`Colour ${c}`} />
@@ -308,7 +318,7 @@ function CategoryList({ kind, title }: { kind: 'bill' | 'expense'; title: string
         <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="New category" maxLength={40} className="h-9" onKeyDown={(e) => e.key === 'Enter' && name.trim() && add.mutate(undefined)} />
         <Button size="sm" onClick={() => add.mutate(undefined)} disabled={!online || !name.trim() || add.isPending}><Plus /> Add</Button>
       </div>
-    </Card>
+    </Section>
   )
 }
 
@@ -320,16 +330,15 @@ function Appearance() {
     { value: 'system', label: 'Match device', icon: Monitor },
   ]
   return (
-    <Card className="max-w-xl gap-3 p-5">
-      <h3 className="text-sm font-semibold">Theme</h3>
+    <div className="max-w-md">
       <div className="grid grid-cols-3 gap-2">
         {options.map((o) => (
-          <button key={o.value} type="button" onClick={() => setTheme(o.value)} className={cn('flex flex-col items-center gap-2 rounded-xl border p-4 text-sm font-medium transition-colors', theme === o.value ? 'border-primary bg-primary/10 text-primary' : 'hover:bg-muted')} aria-pressed={theme === o.value}>
+          <button key={o.value} type="button" onClick={() => setTheme(o.value)} className={cn('relative flex flex-col items-start gap-3 rounded-xl border p-4 text-sm font-medium transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/40', theme === o.value ? 'border-primary bg-accent text-accent-foreground' : 'hover:bg-muted')} aria-pressed={theme === o.value}>
             <o.icon className="size-5" /> {o.label}
-            {theme === o.value && <Check className="size-3.5" />}
+            {theme === o.value && <Check className="absolute top-3 right-3 size-4" />}
           </button>
         ))}
       </div>
-    </Card>
+    </div>
   )
 }

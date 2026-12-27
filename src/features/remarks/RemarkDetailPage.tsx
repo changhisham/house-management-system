@@ -2,13 +2,12 @@ import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { CheckCircle2, ClipboardCheck, Loader2, MessagesSquare, Pencil, RotateCcw, Trash2, Wrench, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { Card } from '@/components/ui/card'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Attachments } from '@/components/common/Attachments'
 import { CommentThread } from '@/components/common/Comments'
 import { ConfirmDialog } from '@/components/common/ConfirmDialog'
-import { PageHeader } from '@/components/common/PageHeader'
+import { PageHeader, Section, SideLayout } from '@/components/common/PageHeader'
 import { MemberAvatar } from '@/components/common/display'
 import { ErrorState, PageLoading } from '@/components/common/states'
 import { EntityTimeline, type Describe } from '@/components/common/Timeline'
@@ -128,22 +127,28 @@ export default function RemarkDetailPage() {
           )
         }
       />
-      <div className="grid gap-5 lg:grid-cols-[1fr_320px]">
-        <div className="space-y-6">
-          <Card className="gap-4 p-5">
+      <SideLayout
+        aside={<>
+          <Attachments householdId={householdId} entityType="remark" entityId={r.id} accept="image/*,application/pdf" canEdit={online && open} label="Photos and files" />
+          <Section title="History">
+            <EntityTimeline entityId={r.id} describe={describe} />
+          </Section>
+        </>}
+      >
+          <div className="space-y-5">
             <div className="flex items-center gap-2.5">
               <MemberAvatar name={memberName(r.author_member_id)} color={member(r.author_member_id)?.color} />
               <div>
                 <p className="text-sm font-medium">{memberName(r.author_member_id)}</p>
-                <p className="text-xs text-muted-foreground">{formatDateTime(r.created_at)}{r.edited_at && ' · edited'}</p>
+                <p className="text-xs text-muted-foreground">{formatDateTime(r.created_at)}{r.edited_at && ', edited'}</p>
               </div>
             </div>
-            {r.body ? <p className="whitespace-pre-wrap break-words">{r.body}</p> : <p className="text-sm text-muted-foreground">No details given.</p>}
+            {r.body ? <p className="max-w-[68ch] whitespace-pre-wrap break-words leading-relaxed">{r.body}</p> : <p className="text-sm text-muted-foreground">No details given.</p>}
             {(r.status === 'resolved' || r.status === 'dismissed') && (
-              <div className={r.status === 'resolved' ? 'rounded-lg border border-success/30 bg-success/5 p-3 text-sm' : 'rounded-lg border bg-muted/40 p-3 text-sm'}>
+              <div className={r.status === 'resolved' ? 'rounded-lg bg-success/10 p-4 text-sm' : 'rounded-lg bg-muted p-4 text-sm'}>
                 <p className="font-medium">{r.status === 'resolved' ? 'What we agreed' : 'Dismissed'}</p>
                 {r.resolution && <p className="mt-0.5 whitespace-pre-wrap">{r.resolution}</p>}
-                <p className="mt-1 text-xs text-muted-foreground">{memberName(r.resolved_by_member_id)} · {formatDateTime(r.resolved_at)}</p>
+                <p className="mt-1 text-xs text-muted-foreground">{memberName(r.resolved_by_member_id)}, {formatDateTime(r.resolved_at)}</p>
                 {r.converted_to_type && r.converted_to_id && (
                   <Link to={r.converted_to_type === 'chore' ? `/chores/${r.converted_to_id}` : `/maintenance/${r.converted_to_id}`} className="mt-2 inline-flex items-center gap-1 text-primary hover:underline">
                     {r.converted_to_type === 'chore' ? <ClipboardCheck className="size-4" /> : <Wrench className="size-4" />} Open the {r.converted_to_type === 'chore' ? 'chore' : 'repair'}
@@ -164,21 +169,9 @@ export default function RemarkDetailPage() {
                 <Button size="sm" variant="ghost" className="text-destructive hover:text-destructive" onClick={() => setDeleting(true)} disabled={!online}><Trash2 /> Delete</Button>
               </div>
             )}
-          </Card>
-          <Card className="p-5">
-            <CommentThread targetType="remark" targetId={r.id} title="Discussion" />
-          </Card>
-        </div>
-        <div className="space-y-5">
-          <Card className="gap-0 p-4">
-            <Attachments householdId={householdId} entityType="remark" entityId={r.id} accept="image/*,application/pdf" canEdit={online && open} label="Photos & files" />
-          </Card>
-          <Card className="gap-3 p-4">
-            <h3 className="text-sm font-semibold">History</h3>
-            <EntityTimeline entityId={r.id} describe={describe} />
-          </Card>
-        </div>
-      </div>
+          </div>
+          <CommentThread targetType="remark" targetId={r.id} title="Discussion" />
+      </SideLayout>
       <RemarkForm open={editing} onOpenChange={setEditing} remark={r} />
       {convert && <ConvertDialog open onOpenChange={(o) => !o && setConvert(null)} remark={r} to={convert} />}
       <ConfirmDialog open={resolving} onOpenChange={setResolving} title="Mark as resolved" description="Write down what you agreed so everyone can look it up later." confirmLabel="Resolve" requireReason reasonLabel="What was agreed?" onConfirm={(reason) => status.mutateAsync({ p_remark: r.id, p_status: 'resolved', p_resolution: reason })} />

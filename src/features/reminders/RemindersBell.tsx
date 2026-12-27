@@ -10,17 +10,17 @@ import { NotificationList } from '@/features/notifications/NotificationList'
 import { useReminders, type Reminder, type ReminderKind } from './useReminders'
 
 const ICON: Record<ReminderKind, LucideIcon> = { chore: ClipboardCheck, bill: Receipt, rent: Home, debt: ArrowLeftRight, event: CalendarDays, repair: Wrench, notice: Megaphone, warranty: ShieldAlert, document: FileClock }
-const TONE = { overdue: 'text-destructive bg-destructive/10', today: 'text-warning bg-warning/10', soon: 'text-info bg-info/10' }
+const TONE = { overdue: 'text-destructive', today: 'text-warning', soon: 'text-muted-foreground' }
 
 export function ReminderList({ reminders, onNavigate, limit }: { reminders: Reminder[]; onNavigate?: () => void; limit?: number }) {
   return (
-    <ul className="space-y-0.5">
+    <ul>
       {reminders.slice(0, limit).map((r) => {
         const Icon = ICON[r.kind]
         return (
           <li key={r.key}>
-            <Link to={r.to} onClick={onNavigate} className="flex items-start gap-3 rounded-lg px-2 py-2 hover:bg-muted/50">
-              <span className={cn('mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-full', TONE[r.tone])}><Icon className="size-3.5" /></span>
+            <Link to={r.to} onClick={onNavigate} className="flex items-start gap-3 rounded-lg px-3 py-2 hover:bg-muted">
+              <Icon className={cn('mt-0.5 size-4 shrink-0', TONE[r.tone])} aria-hidden="true" />
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-sm font-medium">{r.title}</span>
                 <span className={cn('block truncate text-xs', r.tone === 'overdue' ? 'text-destructive' : r.tone === 'today' ? 'text-warning' : 'text-muted-foreground')}>{r.detail}</span>
@@ -53,41 +53,41 @@ export function RemindersBell() {
       }}
     >
       <PopoverTrigger asChild>
-        <Button variant="ghost" size="icon" className="relative rounded-full" aria-label={`Notifications${unread.length ? `, ${unread.length} unread` : ''}${urgent ? `, ${urgent} reminders due` : ''}`}>
+        <Button variant="ghost" size="icon" className="relative" aria-label={`Notifications${unread.length ? `, ${unread.length} unread` : ''}${urgent ? `, ${urgent} reminders due` : ''}`}>
           {badge ? <BellRing /> : <Bell />}
           {badge > 0 && (
-            <span className={cn('absolute right-1 top-1 flex min-w-4 items-center justify-center rounded-full px-1 text-[10px] font-semibold leading-4', unread.length ? 'bg-primary text-primary-foreground' : 'bg-destructive text-white')}>
+            <span className={cn('absolute -right-0.5 -top-0.5 flex min-w-4 items-center justify-center rounded-full px-1 ring-2 ring-background text-[10px] font-semibold leading-4', unread.length ? 'bg-primary text-primary-foreground' : 'bg-destructive text-white')}>
               {badge > 9 ? '9+' : badge}
             </span>
           )}
         </Button>
       </PopoverTrigger>
-      <PopoverContent align="end" sideOffset={8} collisionPadding={16} className="w-[calc(100vw-2rem)] p-2 sm:w-96">
-        <div className="flex items-center justify-between gap-2 px-1 pb-2">
+      <PopoverContent align="end" sideOffset={8} collisionPadding={16} className="w-[calc(100vw-2rem)] gap-0 p-0 sm:w-96">
+        <div className="flex items-center justify-between gap-2 border-b px-3 pt-1.5">
           <Tabs value={tab} onValueChange={(v) => setTab(v as typeof tab)}>
-            <TabsList className="h-8">
-              <TabsTrigger value="updates" className="text-xs">Updates{unread.length ? ` · ${unread.length}` : ''}</TabsTrigger>
-              <TabsTrigger value="reminders" className="text-xs">Reminders{reminders.length ? ` · ${reminders.length}` : ''}</TabsTrigger>
+            <TabsList className="border-b-0">
+              <TabsTrigger value="updates" className="text-sm">Updates{unread.length ? ` (${unread.length})` : ''}</TabsTrigger>
+              <TabsTrigger value="reminders" className="text-sm">Reminders{reminders.length ? ` (${reminders.length})` : ''}</TabsTrigger>
             </TabsList>
           </Tabs>
           {tab === 'updates' && unread.length > 0 && (
             <Button size="sm" variant="ghost" className="h-7 px-2 text-xs" onClick={() => markRead.mutate({})} disabled={markRead.isPending}><CheckCheck /> Mark all read</Button>
           )}
         </div>
-        <div className="max-h-[60dvh] overflow-y-auto">
+        <div className="max-h-[60dvh] overflow-y-auto py-1.5">
           {tab === 'updates' ? (
             (notifications.data ?? []).length === 0 ? (
-              <p className="px-2 py-6 text-center text-sm text-muted-foreground">Nothing yet. You’ll hear about money, chores, notices and repairs here.</p>
+              <p className="px-3 py-5 text-sm text-muted-foreground">Nothing yet. You’ll hear about money, chores, notices and repairs here.</p>
             ) : (
               <NotificationList compact items={(notifications.data ?? []).slice(0, 15)} onOpen={(n) => { if (!n.read_at) markRead.mutate({ ids: [n.id] }); setOpen(false) }} />
             )
           ) : reminders.length === 0 ? (
-            <p className="px-2 py-6 text-center text-sm text-muted-foreground">You’re all caught up.</p>
+            <p className="px-3 py-5 text-sm text-muted-foreground">You’re all caught up.</p>
           ) : (
             <ReminderList reminders={reminders} onNavigate={() => setOpen(false)} />
           )}
         </div>
-        <div className="flex items-center justify-between border-t px-2 pt-2 text-xs">
+        <div className="flex items-center justify-between border-t px-3 py-2.5 text-xs">
           <Link to={tab === 'updates' ? '/notifications' : '/calendar?view=agenda'} onClick={() => setOpen(false)} className="text-primary hover:underline">{tab === 'updates' ? 'All notifications' : 'Upcoming'}</Link>
           <Link to="/settings?tab=notifications" onClick={() => setOpen(false)} className="text-muted-foreground hover:text-foreground">Settings</Link>
         </div>

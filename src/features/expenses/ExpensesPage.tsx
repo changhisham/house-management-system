@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
-import { Plus, ShoppingBag, TrendingUp, Wallet } from 'lucide-react'
+import { Plus, ShoppingBag } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { DataTable, type Column } from '@/components/common/DataTable'
 import { PageHeader } from '@/components/common/PageHeader'
-import { ColorDot, Money, StatCard, StatusBadge } from '@/components/common/display'
+import { ColorDot, Money, Stats, StatusBadge } from '@/components/common/display'
 import { EmptyState } from '@/components/common/states'
 import { useHousehold } from '@/hooks/useHousehold'
 import { useOnline } from '@/hooks/useOnline'
@@ -52,12 +52,12 @@ export default function ExpensesPage() {
           <ColorDot color={e.category_color} />
           <div className="min-w-0">
             <p className="truncate font-medium">{e.description}</p>
-            <p className="truncate text-xs text-muted-foreground">{e.category_name}{e.merchant ? ` · ${e.merchant}` : ''}</p>
+            <p className="truncate text-xs text-muted-foreground">{e.merchant ?? e.category_name}</p>
           </div>
         </div>
       ),
     },
-    { key: 'date', header: 'Date', value: (e) => e.spent_on, cell: (e) => formatDate(e.spent_on) },
+    { key: 'date', header: 'Date', value: (e) => e.spent_on, cell: (e) => formatDate(e.spent_on, 'EEE d MMM') },
     { key: 'payer', header: 'Paid by', value: (e) => memberName(e.paid_by_member_id) },
     { key: 'amount', header: 'Amount', align: 'right', value: (e) => toCents(e.amount), cell: (e) => <Money value={e.amount} className="font-medium" /> },
     { key: 'owed', header: 'Still owed', align: 'right', value: (e) => toCents(e.outstanding_to_payer), cell: (e) => (e.status === 'void' ? '—' : <Money value={e.outstanding_to_payer} muted />) },
@@ -71,11 +71,13 @@ export default function ExpensesPage() {
         description="Things bought for the house. Whoever paid is owed back automatically."
         actions={<Button onClick={() => setOpen(true)} disabled={!online}><Plus /> Add expense</Button>}
       />
-      <div className="mb-6 grid gap-3 sm:grid-cols-3">
-        <StatCard label="This month" value={<Money cents={stats.monthCents} />} hint={`${stats.monthCount} purchase${stats.monthCount === 1 ? '' : 's'}`} icon={TrendingUp} />
-        <StatCard label="You paid this month" value={<Money cents={stats.mineCents} />} hint="Before housemates pay you back" icon={Wallet} tone="blue" />
-        <StatCard label="Still owed to payers" value={<Money cents={stats.owedCents} />} hint="Across all expenses" icon={ShoppingBag} tone={stats.owedCents ? 'amber' : 'green'} />
-      </div>
+      <Stats
+        items={[
+          { label: 'This month', value: <Money cents={stats.monthCents} />, hint: `${stats.monthCount} purchase${stats.monthCount === 1 ? '' : 's'}` },
+          { label: 'You paid this month', value: <Money cents={stats.mineCents} />, hint: 'Before housemates pay you back' },
+          { label: 'Still owed to payers', value: <Money cents={stats.owedCents} />, hint: 'Across all expenses' },
+        ]}
+      />
       <DataTable
         data={expenses.data}
         isLoading={expenses.isLoading}
@@ -84,9 +86,11 @@ export default function ExpensesPage() {
         columns={columns}
         rowKey={(e) => e.id}
         onRowClick={(e) => navigate(`/expenses/${e.id}`)}
-        searchPlaceholder="Search expenses…"
+        searchPlaceholder="Search expenses"
         initialSort={{ key: 'date', dir: 'desc' }}
         rowClassName={(e) => (e.status === 'void' ? 'opacity-55' : undefined)}
+        pageSize={25}
+        groupBy={{ label: (e) => formatDate(e.spent_on, 'MMMM yyyy'), summary: (rows) => <Money cents={rows.filter((e) => e.status === 'recorded').reduce((a, e) => a + toCents(e.amount), 0)} /> }}
         filters={[
           { key: 'cat', label: 'Categories', options: categories.map(([value, label]) => ({ value, label })), value: (e) => e.category_id },
           { key: 'payer', label: 'Payers', options: payers.map((p) => ({ value: p, label: memberName(p) })), value: (e) => e.paid_by_member_id },
@@ -94,7 +98,7 @@ export default function ExpensesPage() {
         ]}
         footer={(rows) => {
           const live = rows.filter((r) => r.status === 'recorded')
-          return <span className="text-muted-foreground">{live.length} shown · total <Money cents={live.reduce((a, r) => a + toCents(r.amount), 0)} className="font-medium text-foreground" /></span>
+          return <span className="text-muted-foreground">{live.length} shown, <Money cents={live.reduce((a, r) => a + toCents(r.amount), 0)} className="font-medium text-foreground" /></span>
         }}
         empty={<EmptyState icon={ShoppingBag} title="No shared expenses yet" description="Bought groceries or cleaning stuff for the house? Add it so everyone chips in." action={<Button onClick={() => setOpen(true)} disabled={!online}><Plus /> Add expense</Button>} />}
       />

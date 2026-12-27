@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Loader2, MessageSquare, Pencil, Reply, Send, Trash2 } from 'lucide-react'
+import { Loader2, Pencil, Reply, Send, Trash2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
 import { useHousehold } from '@/hooks/useHousehold'
@@ -9,6 +9,7 @@ import { cn } from '@/lib/utils'
 import type { Comment } from '@/lib/types'
 import { useComments, useHouseRpc } from '@/features/chores/api'
 import { ConfirmDialog } from './ConfirmDialog'
+import { Section } from './PageHeader'
 import { MemberAvatar } from './display'
 import { LoadingState } from './states'
 
@@ -70,7 +71,7 @@ function CommentItem({ c, replies, onReply, isReply }: { c: Comment; replies: Co
       <div className="min-w-0 flex-1">
         <p className="text-sm">
           <span className="font-medium">{memberName(c.author_member_id)}</span>{' '}
-          <span className="text-xs text-muted-foreground" title={formatDateTime(c.created_at)}>{formatRelative(c.created_at)}{c.edited_at && ' · edited'}</span>
+          <span className="text-xs text-muted-foreground" title={formatDateTime(c.created_at)}>{formatRelative(c.created_at)}{c.edited_at && ', edited'}</span>
         </p>
         {c.deleted_at ? (
           <p className="text-sm italic text-muted-foreground">Comment deleted</p>
@@ -109,8 +110,8 @@ export function CommentThread({ targetType, targetId, title = 'Comments' }: { ta
   const top = all.filter((c) => !c.parent_id)
   const post = (body: string, parent?: string) => add.mutateAsync({ p_household: householdId, p_target_type: targetType, p_target_id: targetId, p_body: body, p_parent: parent ?? null })
   return (
-    <section className="space-y-4">
-      <h3 className="flex items-center gap-2 text-sm font-semibold"><MessageSquare className="size-4 text-muted-foreground" /> {title}{all.length > 0 && <span className="font-normal text-muted-foreground">· {all.filter((c) => !c.deleted_at).length}</span>}</h3>
+    <Section title={<>{title}{all.length > 0 && <span className="font-normal text-muted-foreground"> ({all.filter((c) => !c.deleted_at).length})</span>}</>}>
+      <div className="space-y-5 pt-3">
       {comments.isLoading ? (
         <LoadingState rows={2} />
       ) : top.length === 0 ? (
@@ -130,6 +131,7 @@ export function CommentThread({ targetType, targetId, title = 'Comments' }: { ta
         </ul>
       )}
       <Composer placeholder="Add a comment" onSubmit={(b) => post(b)} />
-    </section>
+      </div>
+    </Section>
   )
 }

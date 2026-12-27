@@ -1,12 +1,11 @@
 import { useEffect, useState } from 'react'
 import { useParams } from 'react-router-dom'
-import { Ban, Building, Info, Loader2, Plus } from 'lucide-react'
+import { Ban, Building, Loader2, Plus } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { Card } from '@/components/ui/card'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Attachments } from '@/components/common/Attachments'
-import { PageHeader, Section } from '@/components/common/PageHeader'
+import { PageHeader, Section, SideLayout } from '@/components/common/PageHeader'
 import { MemberAvatar, Money, StatusBadge } from '@/components/common/display'
 import { EmptyState, ErrorState, PageLoading } from '@/components/common/states'
 import { useHousehold } from '@/hooks/useHousehold'
@@ -45,9 +44,9 @@ export default function RentDetailPage() {
     <>
       <PageHeader
         back={{ to: '/rent', label: 'Rent' }}
-        title={`Rent · ${monthLabel(p.period_month)}`}
+        title={`Rent for ${monthLabel(p.period_month)}`}
         badge={<StatusBadge status={p.status} label={RENT_STATUS_LABEL[p.status]} />}
-        description={<>Due {formatDate(p.due_date)} · <Building className="inline size-3.5" /> {memberName(p.collector_member_id)} pays the landlord</>}
+        description={<>Due {formatDate(p.due_date)}. {memberName(p.collector_member_id)} pays the landlord.</>}
         actions={
           live && (
             <>
@@ -61,27 +60,28 @@ export default function RentDetailPage() {
           )
         }
       />
-      {!live && <div className="mb-5 rounded-xl border bg-muted/40 p-3 text-sm">Voided on {formatDateTime(p.voided_at)} — “{p.void_reason}”.</div>}
+      {!live && <div className="mb-6 rounded-xl bg-muted px-4 py-3 text-sm">Voided on {formatDateTime(p.voided_at)}: “{p.void_reason}”.</div>}
 
-      <div className="grid gap-5 lg:grid-cols-[1fr_360px]">
-        <div className="space-y-6">
-          <Card className="gap-4 p-5">
+      <SideLayout
+        aside={<Attachments householdId={householdId} entityType="rent_period" entityId={p.id} category="receipt" canEdit={live && online} label="Rent receipts" />}
+      >
+          <div className="space-y-5">
             <div className="flex flex-wrap items-end justify-between gap-3">
               <div>
-                <p className="text-xs uppercase tracking-wide text-muted-foreground">Total rent</p>
-                <Money value={p.total_rent} className="text-3xl font-semibold tracking-tight" />
+                <p className="text-sm text-muted-foreground">Total rent</p>
+                <Money value={p.total_rent} className="title text-[2rem] leading-tight" />
               </div>
-              <div className="text-right text-sm">
+              <div className="text-sm sm:text-right">
                 <p>Still to collect: <Money value={p.contributions_outstanding} className="font-medium" /></p>
                 <p>Still to pay landlord: <Money value={p.landlord_remaining} className="font-medium" /></p>
               </div>
             </div>
             {live && <RentProgress p={p} />}
             <SettlementExplainer p={p} collector={memberName(p.collector_member_id)} />
-          </Card>
+          </div>
 
-          <Section title="Contributions" description="Snapshotted when the month was set up. Non-collectors pay their share to the collector.">
-            <ul className="divide-y rounded-xl border">
+          <Section title="Contributions" description="Set when the month was created. Everyone else pays their share to the person who pays the landlord.">
+            <ul className="rows">
               {(contributions.data ?? [])
                 .slice()
                 .sort((a, b) => (member(a.member_id)?.sort_order ?? 0) - (member(b.member_id)?.sort_order ?? 0))
@@ -94,7 +94,7 @@ export default function RentDetailPage() {
                       <div className="min-w-0 flex-1">
                         <p className="font-medium">{memberName(c.member_id)}</p>
                         <p className="text-xs text-muted-foreground">
-                          {c.is_collector ? 'Pays the landlord — their share is covered by that payment' : <>Paid <Money value={c.paid} /> of <Money value={c.amount} /></>}
+                          {c.is_collector ? 'Pays the landlord, which covers their share' : <>Paid <Money value={c.paid} /> of <Money value={c.amount} /></>}
                         </p>
                       </div>
                       <Money value={c.amount} className="font-medium" />
@@ -115,9 +115,9 @@ export default function RentDetailPage() {
 
           <Section title="Payments to the landlord" description="The actual rent paid out. A month is settled only when this reaches the total.">
             {(payments.data ?? []).length === 0 ? (
-              <EmptyState icon={Building} title="Landlord not paid yet" className="py-6" action={live && <Button size="sm" onClick={() => setPaying(true)} disabled={!online}><Plus /> Record landlord payment</Button>} />
+              <EmptyState icon={Building} title="Landlord not paid yet" className="border-t-0 py-5" action={live && <Button size="sm" onClick={() => setPaying(true)} disabled={!online}><Plus /> Record landlord payment</Button>} />
             ) : (
-              <ul className="divide-y rounded-xl border">
+              <ul className="rows">
                 {payments.data!.map((x) => (
                   <li key={x.id} className={`flex flex-wrap items-center gap-3 px-3 py-2.5 text-sm ${x.voided_at ? 'opacity-55' : ''}`}>
                     <div className="min-w-0 flex-1">
@@ -125,9 +125,9 @@ export default function RentDetailPage() {
                         {memberName(x.paid_by_member_id)} paid <Money value={x.amount} />
                       </p>
                       <p className="text-xs text-muted-foreground">
-                        {formatDate(x.paid_on)} · {methodLabel(x.method)}{x.reference ? ` · ${x.reference}` : ''}
-                        {x.paid_by_member_id !== p.collector_member_id && !x.voided_at && ' · paid directly, offset against their share'}
-                        {x.voided_at && ` · voided: ${x.void_reason}`}
+                        {formatDate(x.paid_on)}, {methodLabel(x.method)}{x.reference ? `, ${x.reference}` : ''}
+                        {x.paid_by_member_id !== p.collector_member_id && !x.voided_at && ', paid directly, offset against their share'}
+                        {x.voided_at && `, voided: ${x.void_reason}`}
                       </p>
                     </div>
                     {x.voided_at ? <StatusBadge status="void" /> : live && <Button size="sm" variant="ghost" onClick={() => setVoidPayment(x)} disabled={!online}>Void</Button>}
@@ -136,11 +136,7 @@ export default function RentDetailPage() {
               </ul>
             )}
           </Section>
-        </div>
-        <Card className="h-fit gap-0 p-4">
-          <Attachments householdId={householdId} entityType="rent_period" entityId={p.id} category="receipt" canEdit={live && online} label="Rent receipts" />
-        </Card>
-      </div>
+      </SideLayout>
 
       <LandlordPaymentDialog open={paying} onOpenChange={setPaying} period={p} remainingCents={toCents(p.landlord_remaining)} />
       <TransferDialog open={Boolean(repay)} onOpenChange={(o) => !o && setRepay(undefined)} preset={repay} />
@@ -172,8 +168,8 @@ function SettlementExplainer({ p, collector }: { p: RentPeriod; collector: strin
     void: 'This month was voided.',
   }
   return (
-    <p className="flex items-start gap-2 rounded-lg bg-muted/40 p-3 text-sm text-muted-foreground">
-      <Info className="mt-0.5 size-4 shrink-0 text-primary" /> {msg[p.status]}
+    <p className="text-sm text-muted-foreground">
+      {msg[p.status]}
     </p>
   )
 }

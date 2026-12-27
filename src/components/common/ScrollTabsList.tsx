@@ -15,7 +15,7 @@ export function ScrollTabsList({ value, className, children }: { value: string; 
   }, [value])
   return (
     <div ref={ref} className={cn('-mx-4 overflow-x-auto px-4 [scrollbar-width:none] sm:mx-0 sm:px-0 [&::-webkit-scrollbar]:hidden', className)}>
-      <TabsList className="w-max justify-start [&>button]:flex-none [&>button]:px-3">{children}</TabsList>
+      <TabsList className="w-max min-w-full">{children}</TabsList>
     </div>
   )
 }

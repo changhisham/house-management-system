@@ -38,7 +38,7 @@ export function ExpenseForm({ open, onOpenChange, onSaved }: { open: boolean; on
   const [key, setKey] = useState(newIdempotencyKey)
   const [taxOpen, setTaxOpen] = useState(false)
   const [taxRows, setTaxRows] = useState<TaxRow[]>([])
-  const record = useFinanceRpc<Record<string, unknown>, string>('record_expense', 'Expense added — shares are now owed to the payer')
+  const record = useFinanceRpc<Record<string, unknown>, string>('record_expense', 'Expense added. Shares are now owed to the payer.')
   const form = useForm<In, unknown, z.output<typeof schema>>({ resolver: zodResolver(schema) })
 
   useEffect(() => {

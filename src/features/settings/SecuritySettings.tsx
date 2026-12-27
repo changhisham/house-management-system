@@ -1,9 +1,8 @@
 import { useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Check, Copy, KeyRound, Loader2, ShieldCheck, ShieldOff, Smartphone } from 'lucide-react'
+import { Check, Copy, KeyRound, Loader2, ShieldCheck, Smartphone } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
-import { Card } from '@/components/ui/card'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -119,14 +118,11 @@ export function SecuritySettings() {
 
   return (
     <div className="max-w-xl space-y-4">
-      <Card className="gap-4 p-5">
+      <div className="flex flex-col gap-4">
         <div className="flex items-start gap-3">
-          <span className={verified.length ? 'flex size-10 shrink-0 items-center justify-center rounded-xl bg-success/10 text-success' : 'flex size-10 shrink-0 items-center justify-center rounded-xl bg-muted text-muted-foreground'}>
-            {verified.length ? <ShieldCheck className="size-5" /> : <ShieldOff className="size-5" />}
-          </span>
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
-              <h3 className="font-semibold">Two-step login</h3>
+              <h3 className="text-[0.9375rem] font-semibold">Two-step login</h3>
               <StatusBadge status={verified.length ? 'on' : 'off'} label={verified.length ? 'On' : 'Off'} tone={verified.length ? 'green' : 'gray'} />
             </div>
             <p className="text-sm text-muted-foreground">Optional. After your password, you also enter a code from an authenticator app, so a stolen password alone can’t open your account.</p>
@@ -135,7 +131,7 @@ export function SecuritySettings() {
         {factors.isLoading ? (
           <LoadingState rows={1} />
         ) : verified.length ? (
-          <ul className="divide-y rounded-lg border">
+          <ul className="rows border-y">
             {verified.map((f) => (
               <li key={f.id} className="flex items-center gap-3 px-3 py-2.5 text-sm">
                 <Smartphone className="size-4 text-muted-foreground" />
@@ -147,8 +143,8 @@ export function SecuritySettings() {
         ) : (
           <Button className="self-start" disabled={!online} onClick={() => setSetupOpen(true)}><ShieldCheck /> Turn on two-step login</Button>
         )}
-      </Card>
-      <p className="px-1 text-xs text-muted-foreground">Lost the phone with your authenticator app? The person who manages HomeBase can remove your two-step login in the Supabase dashboard (Authentication → Users), and you can set it up again.</p>
+      </div>
+      <p className="border-t pt-4 text-xs text-muted-foreground">Lost the phone with your authenticator app? The person who manages HomeBase can remove your two-step login in the Supabase dashboard under Authentication, Users, and you can set it up again.</p>
       <SetupDialog open={setupOpen} onOpenChange={setSetupOpen} onDone={refresh} />
       <ConfirmDialog
         open={Boolean(removing)}
