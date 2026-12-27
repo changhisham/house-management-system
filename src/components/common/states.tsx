@@ -8,9 +8,12 @@ import { cn } from '@/lib/utils'
 
 export function LoadingState({ rows = 5, className }: { rows?: number; className?: string }) {
   return (
-    <div className={cn('space-y-2.5', className)} role="status" aria-label="Loading">
+    <div className={cn('divide-y', className)} role="status" aria-label="Loading">
       {Array.from({ length: rows }).map((_, i) => (
-        <Skeleton key={i} className="h-11 w-full rounded-lg" style={{ opacity: 1 - i * 0.12 }} />
+        <div key={i} className="flex items-center gap-4 py-3.5" style={{ opacity: 1 - i * 0.12 }}>
+          <Skeleton className="h-4" style={{ width: `${46 - ((i * 13) % 22)}%` }} />
+          <Skeleton className="ml-auto h-4 w-16" />
+        </div>
       ))}
     </div>
   )
@@ -18,14 +21,12 @@ export function LoadingState({ rows = 5, className }: { rows?: number; className
 
 export function PageLoading() {
   return (
-    <div className="space-y-6 p-1">
-      <Skeleton className="h-8 w-56" />
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        {Array.from({ length: 4 }).map((_, i) => (
-          <Skeleton key={i} className="h-28 rounded-xl" />
-        ))}
+    <div className="space-y-8">
+      <div className="space-y-2.5">
+        <Skeleton className="h-7 w-48" />
+        <Skeleton className="h-4 w-72 max-w-full" />
       </div>
-      <LoadingState rows={6} />
+      <LoadingState rows={7} />
     </div>
   )
 }
@@ -44,12 +45,10 @@ export function EmptyState({
   className?: string
 }) {
   return (
-    <div className={cn('flex flex-col items-center justify-center rounded-xl border border-dashed px-6 py-12 text-center', className)}>
-      <div className="mb-3 flex size-11 items-center justify-center rounded-full bg-primary/10 text-primary">
-        <Icon className="size-5" />
-      </div>
+    <div className={cn('flex flex-col items-start border-t py-8', className)}>
+      <Icon className="mb-3 size-5 text-muted-foreground" aria-hidden="true" />
       <p className="font-medium">{title}</p>
-      {description && <p className="mt-1 max-w-sm text-sm text-muted-foreground">{description}</p>}
+      {description && <p className="mt-1 max-w-prose text-sm text-muted-foreground">{description}</p>}
       {action && <div className="mt-4">{action}</div>}
     </div>
   )
@@ -57,10 +56,10 @@ export function EmptyState({
 
 export function ErrorState({ error, onRetry, className }: { error: unknown; onRetry?: () => void; className?: string }) {
   return (
-    <div className={cn('flex flex-col items-center justify-center rounded-xl border border-destructive/30 bg-destructive/5 px-6 py-10 text-center', className)} role="alert">
-      <AlertTriangle className="mb-2 size-6 text-destructive" />
+    <div className={cn('flex flex-col items-start rounded-xl bg-destructive/8 px-5 py-5', className)} role="alert">
+      <AlertTriangle className="mb-2 size-5 text-destructive" />
       <p className="font-medium">Couldn’t load this data</p>
-      <p className="mt-1 max-w-md text-sm text-muted-foreground">{friendlyError(error)}</p>
+      <p className="mt-1 max-w-prose text-sm text-muted-foreground">{friendlyError(error)}</p>
       {onRetry && (
         <Button variant="outline" size="sm" className="mt-4" onClick={onRetry}>
           <RefreshCw /> Try again

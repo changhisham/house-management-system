@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import { Download, Eye, FileText, Image as ImageIcon, Loader2, Paperclip, Trash2, Upload } from 'lucide-react'
+import { Download, Eye, FileText, Image as ImageIcon, Loader2, Trash2, Upload } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
@@ -13,7 +13,8 @@ import { formatBytes } from '@/lib/format'
 import { supabase } from '@/lib/supabase'
 import type { DocumentRow } from '@/lib/types'
 import { ConfirmDialog } from './ConfirmDialog'
-import { EmptyState, LoadingState } from './states'
+import { Section } from './PageHeader'
+import { LoadingState } from './states'
 
 export function useDocumentPreview() {
   const [preview, setPreview] = useState<{ doc: DocumentRow; url: string } | null>(null)
@@ -107,33 +108,30 @@ export function Attachments({
   }
 
   return (
-    <div className="space-y-3">
-      <div className="flex items-center justify-between">
-        <h3 className="flex items-center gap-2 text-sm font-semibold">
-          <Paperclip className="size-4 text-muted-foreground" /> {label}
-        </h3>
-        {allowed && (
+    <Section
+      title={label}
+      actions={allowed && (
           <>
             <input ref={inputRef} type="file" multiple hidden accept={accept ?? ACCEPTED_TYPES.join(',')} onChange={(e) => onFiles(e.target.files)} />
-            <Button size="sm" variant="outline" disabled={uploading || !online} onClick={() => inputRef.current?.click()}>
+            <Button size="sm" variant="ghost" disabled={uploading || !online} onClick={() => inputRef.current?.click()}>
               {uploading ? <Loader2 className="animate-spin" /> : <Upload />} Upload
             </Button>
           </>
-        )}
-      </div>
+      )}
+    >
       {docs.isLoading ? (
         <LoadingState rows={2} />
       ) : (docs.data?.length ?? 0) === 0 ? (
-        <EmptyState icon={Paperclip} title="No files attached" className="py-6" />
+        <p className="py-3 text-sm text-muted-foreground">No files yet.</p>
       ) : (
-        <ul className="divide-y rounded-xl border">
+        <ul className="rows">
           {docs.data!.map((d) => (
             <li key={d.id} className="flex items-center gap-3 px-3 py-2.5">
-              {isImage(d.mime_type) ? <ImageIcon className="size-4 shrink-0 text-info" /> : <FileText className="size-4 shrink-0 text-primary" />}
+              {isImage(d.mime_type) ? <ImageIcon className="size-4 shrink-0 text-muted-foreground" /> : <FileText className="size-4 shrink-0 text-muted-foreground" />}
               <div className="min-w-0 flex-1">
                 <p className="truncate text-sm font-medium">{d.title}</p>
                 <p className="text-xs text-muted-foreground">
-                  {formatBytes(d.size_bytes)} · {formatDate(d.created_at)}
+                  {formatBytes(d.size_bytes)}, {formatDate(d.created_at)}
                 </p>
               </div>
               <Button size="icon-sm" variant="ghost" onClick={() => preview.open(d)} aria-label="Preview">
@@ -161,6 +159,6 @@ export function Attachments({
         destructive
         onConfirm={() => del.mutateAsync(toDelete!)}
       />
-    </div>
+    </Section>
   )
 }

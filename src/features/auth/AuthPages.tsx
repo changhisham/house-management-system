@@ -6,7 +6,6 @@ import { z } from 'zod'
 import { Loader2, Lock, Mail, MailCheck, UserRound } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
-import { Card } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Logo } from '@/components/layout/Logo'
@@ -17,16 +16,24 @@ import { breachCount, breachMessage } from '@/lib/pwned'
 
 export function AuthLayout({ title, subtitle, children, footer }: { title: string; subtitle?: ReactNode; children: ReactNode; footer?: ReactNode }) {
   return (
-    <div className="bg-grid relative flex min-h-dvh items-center justify-center px-4 py-10">
-      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_top,color-mix(in_oklch,var(--primary)_18%,transparent),transparent_60%)]" />
-      <div className="relative w-full max-w-sm">
-        <Logo className="mb-8 justify-center" />
-        <Card className="glow-teal gap-0 p-6">
-          <h1 className="text-lg font-semibold">{title}</h1>
-          {subtitle && <div className="mt-1 text-sm text-muted-foreground">{subtitle}</div>}
-          <div className="mt-5">{children}</div>
-        </Card>
-        {footer && <div className="mt-6 text-center text-sm text-muted-foreground">{footer}</div>}
+    <div className="grid min-h-dvh lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
+      {/* The house itself: the logo's shapes at wall size. */}
+      <div className="relative hidden overflow-hidden bg-[#1f5d45] p-12 text-[#eef5ef] lg:block" aria-hidden="true">
+        <p className="title max-w-[15ch] text-[2.75rem] leading-[1.08]">Rent, bills and chores, square between housemates.</p>
+        <svg viewBox="0 0 400 260" className="absolute inset-x-0 bottom-0 w-full" preserveAspectRatio="xMidYMax meet">
+          <path d="M40 130 200 20l160 110v130H40z" fill="#eef5ef" />
+          <path d="M165 260v-78a35 35 0 0 1 70 0v78z" fill="#e0a03a" />
+          <circle cx="222" cy="222" r="4" fill="#1f5d45" />
+        </svg>
+      </div>
+      <div className="flex flex-col px-5 py-8 sm:px-10 lg:justify-center lg:px-20">
+        <div className="mx-auto w-full max-w-sm">
+          <Logo className="mb-12" />
+          <h1 className="title text-[1.625rem] leading-tight">{title}</h1>
+          {subtitle && <div className="mt-1.5 text-sm text-muted-foreground">{subtitle}</div>}
+          <div className="mt-7">{children}</div>
+          {footer && <div className="mt-8 border-t pt-5 text-sm text-muted-foreground">{footer}</div>}
+        </div>
       </div>
     </div>
   )

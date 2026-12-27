@@ -39,7 +39,7 @@ export function TransferDialog({ open, onOpenChange, preset }: { open: boolean; 
   const [submitted, setSubmitted] = useState(false)
 
   const obligations = useObligations({ openOnly: true })
-  const record = useFinanceRpc('record_transfer', 'Repayment recorded — balances updated')
+  const record = useFinanceRpc('record_transfer', 'Repayment recorded. Balances are up to date.')
 
   // Reset when (re)opened. A fresh idempotency key per dialog session means a
   // double-tap re-sends the same key and the database records it only once.
@@ -136,7 +136,7 @@ export function TransferDialog({ open, onOpenChange, preset }: { open: boolean; 
           <div className="space-y-2">
             <div className="grid grid-cols-2 gap-1 rounded-lg bg-muted p-1 text-sm">
               {(['auto', 'choose'] as const).map((m) => (
-                <button key={m} type="button" onClick={() => setMode(m)} className={cn('rounded-md px-2 py-1.5 font-medium', mode === m ? 'bg-background shadow-sm' : 'text-muted-foreground')}>
+                <button key={m} type="button" onClick={() => setMode(m)} className={cn('rounded-md px-2 py-1.5 font-medium', mode === m ? 'bg-card shadow-[0_0_0_1px_var(--border)]' : 'text-muted-foreground')}>
                   {m === 'auto' ? 'Oldest first' : 'Choose items'}
                 </button>
               ))}
@@ -147,7 +147,7 @@ export function TransferDialog({ open, onOpenChange, preset }: { open: boolean; 
                   <div className="min-w-0 flex-1">
                     <p className="truncate font-medium">{o.description}</p>
                     <p className="text-xs text-muted-foreground">
-                      {sourceLabel[o.source_type]} · due {formatDate(o.due_date)} · <Money value={o.outstanding} /> left
+                      {sourceLabel[o.source_type]}, due {formatDate(o.due_date)}, <Money value={o.outstanding} /> left
                     </p>
                   </div>
                   {mode === 'choose' && (

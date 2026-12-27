@@ -1,10 +1,10 @@
 import { useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { DoorOpen, Plus, Undo2, Wallet } from 'lucide-react'
+import { DoorOpen, Plus } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { DataTable, type Column } from '@/components/common/DataTable'
 import { PageHeader } from '@/components/common/PageHeader'
-import { Money, StatCard, StatusBadge } from '@/components/common/display'
+import { Money, StatusBadge } from '@/components/common/display'
 import { EmptyState } from '@/components/common/states'
 import { useHousehold } from '@/hooks/useHousehold'
 import { useOnline } from '@/hooks/useOnline'
@@ -43,7 +43,7 @@ export default function MoveInPage() {
       cell: (p) => (
         <div className="min-w-0">
           <p className="truncate font-medium">{paymentName(p)}</p>
-          <p className="truncate text-xs text-muted-foreground">{[p.title ? MOVE_IN_KINDS[p.kind] : null, p.paid_by ? `Paid by ${memberName(p.paid_by)}` : null, p.notes].filter(Boolean).join(' · ')}</p>
+          <p className="truncate text-xs text-muted-foreground">{[p.title ? MOVE_IN_KINDS[p.kind] : null, p.paid_by ? `Paid by ${memberName(p.paid_by)}` : null, p.notes].filter(Boolean).join(', ')}</p>
         </div>
       ),
     },
@@ -59,32 +59,36 @@ export default function MoveInPage() {
   return (
     <>
       <PageHeader title="Move-in payments" description="What the house paid to get in: booking, deposits, advance rental and so on." actions={add} />
-      <div className="mb-6 grid gap-3 sm:grid-cols-2">
-        <StatCard label="Paid to move in" value={<Money cents={stats.total} />} hint={`${payments.data?.length ?? 0} payments recorded`} icon={Wallet} />
-        <StatCard label="To get back" value={<Money cents={stats.back} />} hint="Refundable and not refunded yet" icon={Undo2} tone="amber" />
-      </div>
       {stats.byPerson.length > 0 && (
-        <div className="mb-6 overflow-hidden rounded-xl border">
-          <h2 className="border-b bg-muted/30 px-4 py-2.5 text-sm font-semibold">By housemate</h2>
-          <table className="w-full text-sm">
+        <div className="mb-10 max-w-3xl">
+          <h2 className="sr-only">By housemate</h2>
+          <table className="ledger">
             <thead>
-              <tr className="text-left text-xs text-muted-foreground">
-                <th className="px-4 py-2 font-medium">Who paid</th>
+              <tr>
+                <th className="py-2 pr-2 font-medium">Who paid</th>
                 <th className="px-2 py-2 text-right font-medium">Paid</th>
                 <th className="px-2 py-2 text-right font-medium">To get back</th>
-                <th className="px-4 py-2 text-right font-medium">Got back</th>
+                <th className="py-2 pl-2 text-right font-medium">Got back</th>
               </tr>
             </thead>
-            <tbody className="divide-y">
+            <tbody>
               {stats.byPerson.map(([id, e]) => (
                 <tr key={id || 'none'}>
-                  <td className="px-4 py-2.5 font-medium">{id ? memberName(id) : 'Not noted'}</td>
+                  <td className="py-2.5 pr-2 font-medium">{id ? memberName(id) : 'Not noted'}</td>
                   <td className="px-2 py-2.5 text-right"><Money cents={e.paid} /></td>
                   <td className="px-2 py-2.5 text-right"><Money cents={e.back} muted={e.back === 0} /></td>
-                  <td className="px-4 py-2.5 text-right"><Money cents={e.got} muted={e.got === 0} /></td>
+                  <td className="py-2.5 pl-2 text-right"><Money cents={e.got} muted={e.got === 0} /></td>
                 </tr>
               ))}
             </tbody>
+            <tfoot>
+              <tr>
+                <td className="py-3 pr-2">The house</td>
+                <td className="px-2 py-3 text-right"><Money cents={stats.total} /></td>
+                <td className="px-2 py-3 text-right"><Money cents={stats.back} /></td>
+                <td className="py-3 pl-2 text-right"><Money cents={stats.byPerson.reduce((a, [, e]) => a + e.got, 0)} /></td>
+              </tr>
+            </tfoot>
           </table>
         </div>
       )}
@@ -96,7 +100,7 @@ export default function MoveInPage() {
         columns={columns}
         rowKey={(p) => p.id}
         onRowClick={(p) => navigate(`/movein/${p.id}`)}
-        searchPlaceholder="Search payments…"
+        searchPlaceholder="Search payments"
         empty={<EmptyState icon={DoorOpen} title="Nothing recorded yet" description="Note down what you paid when you moved in (booking, deposit, advance rental, security deposit) so you know what to get back when you leave." action={add} />}
       />
       <MoveInForm open={open} onOpenChange={setOpen} onCreated={(id) => navigate(`/movein/${id}`)} />

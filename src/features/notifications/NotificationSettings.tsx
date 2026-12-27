@@ -1,8 +1,7 @@
 import { useEffect, useState } from 'react'
-import { BellOff, BellRing, Download, Loader2, Send, Share, Smartphone, SquarePlus } from 'lucide-react'
+import { BellOff, BellRing, Loader2, Send, Share, Smartphone, SquarePlus } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
-import { Card } from '@/components/ui/card'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Switch } from '@/components/ui/switch'
 import { useHousehold } from '@/hooks/useHousehold'
@@ -23,9 +22,9 @@ export function IosInstallSteps({ open, onOpenChange }: { open: boolean; onOpenC
           <DialogDescription>On iPhone and iPad, installing is also what allows push notifications (iOS 16.4 or later).</DialogDescription>
         </DialogHeader>
         <ol className="space-y-3 text-sm">
-          <li className="flex items-center gap-3"><span className="flex size-8 items-center justify-center rounded-lg bg-muted"><Share className="size-4" /></span> Open this page in <strong>Safari</strong> and tap <strong>Share</strong>.</li>
-          <li className="flex items-center gap-3"><span className="flex size-8 items-center justify-center rounded-lg bg-muted"><SquarePlus className="size-4" /></span> Choose <strong>Add to Home Screen</strong>, then <strong>Add</strong>.</li>
-          <li className="flex items-center gap-3"><span className="flex size-8 items-center justify-center rounded-lg bg-muted"><Smartphone className="size-4" /></span> Open HomeBase from your Home Screen and turn on notifications here.</li>
+          <li className="flex items-center gap-3"><Share className="size-4 shrink-0 text-muted-foreground" /> Open this page in <strong>Safari</strong> and tap <strong>Share</strong>.</li>
+          <li className="flex items-center gap-3"><SquarePlus className="size-4 shrink-0 text-muted-foreground" /> Choose <strong>Add to Home Screen</strong>, then <strong>Add</strong>.</li>
+          <li className="flex items-center gap-3"><Smartphone className="size-4 shrink-0 text-muted-foreground" /> Open HomeBase from your Home Screen and turn on notifications here.</li>
         </ol>
       </DialogContent>
     </Dialog>
@@ -37,15 +36,14 @@ export function InstallCard() {
   const [ios, setIos] = useState(false)
   if (state === 'installed' || state === 'unavailable') return null
   return (
-    <Card className="flex-row items-center gap-3 p-4">
-      <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary"><Download className="size-4" /></span>
+    <div className="flex items-center gap-4 rounded-xl bg-accent px-4 py-3.5">
       <div className="min-w-0 flex-1 text-sm">
         <p className="font-medium">Install HomeBase</p>
         <p className="text-muted-foreground">Opens like an app, works offline for reading, and can get push notifications.</p>
       </div>
       <Button size="sm" onClick={() => (state === 'prompt' ? void promptInstall() : setIos(true))}>{state === 'ios' ? 'How' : 'Install'}</Button>
       <IosInstallSteps open={ios} onOpenChange={setIos} />
-    </Card>
+    </div>
   )
 }
 
@@ -82,9 +80,8 @@ function DevicePush() {
   }
 
   return (
-    <Card className="gap-3 p-5">
-      <div className="flex items-start gap-3">
-        <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">{subscribed ? <BellRing className="size-4" /> : <BellOff className="size-4" />}</span>
+    <div className="space-y-4">
+      <div>
         <div className="min-w-0 flex-1">
           <h3 className="font-semibold">Push on this device</h3>
           <p className="text-sm text-muted-foreground">
@@ -102,7 +99,7 @@ function DevicePush() {
         <Button variant="ghost" disabled={busy || !online} onClick={() => run(() => rpc('send_test_notification', { p_household: householdId }).then(() => undefined), 'Test sent. Check the bell' + (subscribed ? ' and your device' : ''))}><Send /> Send a test</Button>
       </div>
       <IosInstallSteps open={ios} onOpenChange={setIos} />
-    </Card>
+    </div>
   )
 }
 
@@ -128,9 +125,9 @@ function Categories() {
   }
 
   return (
-    <Card className="gap-0 overflow-hidden p-0">
-      <div className="grid grid-cols-[1fr_auto_auto] items-center gap-x-6 border-b bg-muted/40 px-4 py-2 text-xs font-medium text-muted-foreground">
-        <span>What to tell me about</span><span className="w-12 text-center">In app</span><span className="w-12 text-center">Push</span>
+    <div>
+      <div className="grid grid-cols-[1fr_auto_auto] items-end gap-x-6 border-b pb-2 text-xs text-muted-foreground">
+        <span className="text-[0.9375rem] font-semibold text-foreground">What to tell me about</span><span className="w-12 text-center">In app</span><span className="w-12 text-center">Push</span>
       </div>
       <ul className="divide-y">
         {CATEGORY_KEYS.map((c) => {
@@ -138,7 +135,7 @@ function Categories() {
           const Icon = meta.icon
           const inApp = !muted.includes(c)
           return (
-            <li key={c} className="grid grid-cols-[1fr_auto_auto] items-center gap-x-6 px-4 py-3">
+            <li key={c} className="grid grid-cols-[1fr_auto_auto] items-center gap-x-6 py-3">
               <span className="flex min-w-0 items-start gap-3">
                 <Icon className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
                 <span className="min-w-0"><span className="block text-sm font-medium">{meta.label}</span><span className="block text-xs text-muted-foreground">{meta.hint}</span></span>
@@ -149,14 +146,14 @@ function Categories() {
           )
         })}
       </ul>
-      <p className="border-t px-4 py-2 text-xs text-muted-foreground">These are just for you. You’re never notified about things you did yourself.</p>
-    </Card>
+      <p className="border-t pt-3 text-xs text-muted-foreground">These are just for you. You’re never notified about things you did yourself.</p>
+    </div>
   )
 }
 
 export function NotificationSettings() {
   return (
-    <div className="max-w-2xl space-y-4">
+    <div className="max-w-2xl space-y-9">
       <InstallCard />
       <DevicePush />
       <Categories />

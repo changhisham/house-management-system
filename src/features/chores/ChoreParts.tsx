@@ -21,8 +21,8 @@ export function CategoryIcon({ category, className }: { category: Chore['categor
   const c = CHORE_CATEGORIES[category] ?? CHORE_CATEGORIES.other
   const Icon = c.icon
   return (
-    <span className={cn('flex size-8 shrink-0 items-center justify-center rounded-lg', className)} style={{ backgroundColor: `color-mix(in oklch, ${c.color} 16%, transparent)`, color: c.color }} aria-hidden="true">
-      <Icon className="size-4" />
+    <span className={cn('inline-flex size-5 shrink-0 items-center justify-center text-muted-foreground', className)} title={c.label} aria-hidden="true">
+      <Icon className="size-4.5" />
     </span>
   )
 }
@@ -41,7 +41,7 @@ export function DueText({ chore, className }: { chore: Pick<Chore, 'status' | 'd
   if (chore.starts_on && d !== null && d >= 0) {
     const started = (daysUntil(chore.starts_on) ?? 0) <= 0
     if (!started) return <span className={cn('text-muted-foreground', className)}>Starts {formatDate(chore.starts_on, 'EEE d MMM')}</span>
-    return <span className={cn(d === 0 ? 'font-medium text-warning' : 'text-info', className)}>{d === 0 ? 'Last day today' : `${turnWord(chore.starts_on, chore.due_date)} · until ${formatDate(chore.due_date, 'EEE d MMM')}`}</span>
+    return <span className={cn(d === 0 ? 'font-medium text-warning' : 'text-info', className)}>{d === 0 ? 'Last day today' : `${turnWord(chore.starts_on, chore.due_date)}, until ${formatDate(chore.due_date, 'EEE d MMM')}`}</span>
   }
   if (d === null) return <span className={cn('text-muted-foreground', className)}>No due date</span>
   if (d < 0) return <span className={cn('font-medium text-destructive', className)}>Overdue {-d === 1 ? '1 day' : `${-d} days`}</span>
@@ -56,7 +56,7 @@ export function TurnNote({ chore }: { chore: Chore }) {
   if (!chore.rotation_id || !chore.rotation_member_id || chore.rotation_member_id === chore.assigned_member_id) return null
   return (
     <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
-      <Repeat className="size-3" /> {memberName(chore.rotation_member_id)}’s turn{chore.assigned_member_id ? ` · covered by ${memberName(chore.assigned_member_id)}` : ''}
+      <Repeat className="size-3" /> {memberName(chore.rotation_member_id)}’s turn{chore.assigned_member_id ? `, covered by ${memberName(chore.assigned_member_id)}` : ''}
     </span>
   )
 }
@@ -100,13 +100,13 @@ export function ChoreRow({ chore, onDone, pending, showAssignee = true }: { chor
   const online = useOnline()
   const assignee = member(chore.assigned_member_id)
   return (
-    <li className="flex items-center gap-3 px-3 py-2.5">
+    <li className="flex items-center gap-3 px-3 py-2.5 transition-colors hover:bg-muted">
       {onDone && isOpen(chore) ? (
         <button
           type="button"
           onClick={() => onDone(chore)}
           disabled={!online || pending}
-          className="group flex size-6 shrink-0 items-center justify-center rounded-full border-2 border-muted-foreground/40 transition-colors hover:border-success hover:bg-success/10 disabled:opacity-50"
+          className="group relative flex size-5.5 shrink-0 items-center justify-center rounded-md border-[1.5px] border-muted-foreground/60 transition-colors outline-none after:absolute after:-inset-2.5 hover:border-success hover:bg-success/10 focus-visible:ring-3 focus-visible:ring-ring/40 disabled:opacity-50"
           aria-label={`Mark “${chore.title}” done`}
         >
           {pending ? <Loader2 className="size-3.5 animate-spin" /> : <Check className="size-3.5 text-success opacity-0 transition-opacity group-hover:opacity-100" />}
@@ -146,7 +146,7 @@ export function CompleteDialog({ open, onOpenChange, chore }: { open: boolean; o
   const { members, me } = useHousehold()
   const [by, setBy] = useState('')
   const [note, setNote] = useState('')
-  const complete = useHouseRpc('set_chore_status', 'Marked as done — nice work')
+  const complete = useHouseRpc('set_chore_status', 'Marked as done')
   useEffect(() => {
     if (open) {
       setBy(chore.assigned_member_id && members.some((m) => m.id === chore.assigned_member_id) ? chore.assigned_member_id : (me?.id ?? ''))

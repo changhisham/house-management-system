@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { Ban, CalendarClock, Check, ChevronDown, Hammer, HandCoins, Hourglass, Loader2, MessagesSquare, Package, Pencil, Phone, RotateCcw, Trash2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { Card } from '@/components/ui/card'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { Input } from '@/components/ui/input'
@@ -10,7 +9,7 @@ import { Textarea } from '@/components/ui/textarea'
 import { Attachments } from '@/components/common/Attachments'
 import { CommentThread } from '@/components/common/Comments'
 import { ConfirmDialog } from '@/components/common/ConfirmDialog'
-import { PageHeader } from '@/components/common/PageHeader'
+import { PageHeader, Section, SideLayout } from '@/components/common/PageHeader'
 import { KeyValue, Money } from '@/components/common/display'
 import { ErrorState, PageLoading } from '@/components/common/states'
 import { EntityTimeline, type Describe } from '@/components/common/Timeline'
@@ -25,7 +24,7 @@ import { useCategories, useFinanceKey } from '@/features/finance/api'
 import { CategorySelect, Field, MemberSelect, MoneyInput } from '@/features/finance/forms'
 import { SplitEditor, buildSplitPayload, initialSplitState, type SplitState } from '@/features/finance/SplitEditor'
 import { ISSUE_CATEGORIES, ISSUE_STATUS_LABEL, RESPONSIBILITY, isIssueOpen, useIssue } from '@/features/house/api'
-import { IssueIcon, IssueStatusBadge } from './MaintenancePage'
+import { IssueStatusBadge } from './MaintenancePage'
 import { IssueForm } from './IssueForm'
 
 function StatusDialog({ issue, status, onOpenChange }: { issue: MaintenanceIssue; status: IssueStatus | null; onOpenChange: (o: boolean) => void }) {
@@ -190,7 +189,7 @@ export default function MaintenanceDetailPage() {
         back={{ to: '/maintenance', label: 'Maintenance' }}
         title={i.title}
         badge={<IssueStatusBadge issue={i} />}
-        description={[ISSUE_CATEGORIES[i.category].label, i.location].filter(Boolean).join(' · ')}
+        description={[ISSUE_CATEGORIES[i.category].label, i.location].filter(Boolean).join(', ')}
         actions={
           <>
             <Button variant="outline" onClick={() => setEditing(true)} disabled={!online}><Pencil /> Edit</Button>
@@ -201,7 +200,7 @@ export default function MaintenanceDetailPage() {
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end" className="w-52">
                   {i.status !== 'waiting' && <DropdownMenuItem onClick={() => setStatus('waiting')}><Hourglass /> Waiting on someone</DropdownMenuItem>}
-                  {i.status !== 'scheduled' && <DropdownMenuItem onClick={() => (i.scheduled_for ? setStatus('scheduled') : setEditing(true))}><CalendarClock /> {i.scheduled_for ? 'Scheduled' : 'Book a visit…'}</DropdownMenuItem>}
+                  {i.status !== 'scheduled' && <DropdownMenuItem onClick={() => (i.scheduled_for ? setStatus('scheduled') : setEditing(true))}><CalendarClock /> {i.scheduled_for ? 'Scheduled' : 'Book a visit'}</DropdownMenuItem>}
                   {i.status !== 'in_progress' && <DropdownMenuItem onClick={() => setStatus('in_progress')}><Hammer /> Being fixed</DropdownMenuItem>}
                   <DropdownMenuItem onClick={() => setStatus('resolved')}><Check /> Fixed</DropdownMenuItem>
                   <DropdownMenuSeparator />
@@ -214,22 +213,27 @@ export default function MaintenanceDetailPage() {
           </>
         }
       />
-      <div className="grid gap-5 lg:grid-cols-[1fr_340px]">
-        <div className="space-y-6">
-          <Card className="gap-5 p-5">
+      <SideLayout
+        aside={<>
+          <Attachments householdId={householdId} entityType="maintenance" entityId={i.id} category="photo" accept="image/*,application/pdf" canEdit={online} label="Photos, quotes and invoices" />
+          <Section title="History">
+            <EntityTimeline entityId={i.id} describe={describe} />
+          </Section>
+        </>}
+      >
+          <div className="space-y-5">
             <div className="flex items-center gap-3">
-              <IssueIcon issue={i} className="size-10" />
               <div className="min-w-0 flex-1">
-                <p className="text-xs uppercase tracking-wide text-muted-foreground">Who pays</p>
+                <p className="text-sm text-muted-foreground">Who pays</p>
                 <p className="font-semibold">{RESPONSIBILITY[i.responsibility].label}</p>
               </div>
               {i.actual_cost !== null ? (
-                <div className="text-right"><p className="text-xs uppercase tracking-wide text-muted-foreground">Cost</p><Money value={i.actual_cost} className="text-lg font-semibold" /></div>
+                <div className="text-right"><p className="text-sm text-muted-foreground">Cost</p><Money value={i.actual_cost} className="text-lg font-semibold" /></div>
               ) : i.estimated_cost !== null ? (
-                <div className="text-right"><p className="text-xs uppercase tracking-wide text-muted-foreground">Estimate</p><Money value={i.estimated_cost} className="text-lg font-semibold text-muted-foreground" /></div>
+                <div className="text-right"><p className="text-sm text-muted-foreground">Estimate</p><Money value={i.estimated_cost} className="text-lg font-semibold text-muted-foreground" /></div>
               ) : null}
             </div>
-            {i.status_note && <p className="rounded-lg bg-muted/50 p-3 text-sm">“{i.status_note}”</p>}
+            {i.status_note && <p className="rounded-lg bg-muted p-3 text-sm">“{i.status_note}”</p>}
             {i.description && <p className="whitespace-pre-wrap text-sm">{i.description}</p>}
             <KeyValue
               items={[
@@ -239,7 +243,7 @@ export default function MaintenanceDetailPage() {
                 ['Contractor', i.contractor_name ? (
                   <span key="c" className="inline-flex items-center gap-2">{i.contractor_name}{i.contractor_phone && <a href={`tel:${i.contractor_phone.replace(/[\s-]/g, '')}`} className="inline-flex items-center gap-1 text-primary hover:underline"><Phone className="size-3.5" /> {i.contractor_phone}</a>}</span>
                 ) : i.contractor_phone ? <a key="p" href={`tel:${i.contractor_phone.replace(/[\s-]/g, '')}`} className="text-primary hover:underline">{i.contractor_phone}</a> : '—'],
-                ['Reported', `${memberName(i.reported_by_member_id)} · ${formatDateTime(i.created_at)}`],
+                ['Reported', `${memberName(i.reported_by_member_id)}, ${formatDateTime(i.created_at)}`],
                 ...(i.resolved_at ? ([['Fixed', formatDateTime(i.resolved_at)]] as Array<[string, React.ReactNode]>) : []),
                 ...(i.inventory_item_id ? ([['Item', <Link key="it" to={`/inventory/${i.inventory_item_id}`} className="inline-flex items-center gap-1 text-primary hover:underline"><Package className="size-3.5" /> View item</Link>]] as Array<[string, React.ReactNode]>) : []),
                 ...(i.source_remark_id ? ([['From', <Link key="r" to={`/remarks/${i.source_remark_id}`} className="inline-flex items-center gap-1 text-primary hover:underline"><MessagesSquare className="size-3.5" /> A remark</Link>]] as Array<[string, React.ReactNode]>) : []),
@@ -255,21 +259,9 @@ export default function MaintenanceDetailPage() {
               )}
               {canDelete && <Button size="sm" variant="ghost" className="ml-auto text-destructive hover:text-destructive" onClick={() => setDeleting(true)} disabled={!online}><Trash2 /> Delete</Button>}
             </div>
-          </Card>
-          <Card className="p-5">
-            <CommentThread targetType="maintenance" targetId={i.id} title="Updates & discussion" />
-          </Card>
-        </div>
-        <div className="space-y-5">
-          <Card className="gap-0 p-4">
-            <Attachments householdId={householdId} entityType="maintenance" entityId={i.id} category="photo" accept="image/*,application/pdf" canEdit={online} label="Photos, quotes & invoices" />
-          </Card>
-          <Card className="gap-3 p-4">
-            <h3 className="text-sm font-semibold">History</h3>
-            <EntityTimeline entityId={i.id} describe={describe} />
-          </Card>
-        </div>
-      </div>
+          </div>
+          <CommentThread targetType="maintenance" targetId={i.id} title="Updates and discussion" />
+      </SideLayout>
       <IssueForm open={editing} onOpenChange={setEditing} issue={i} />
       <StatusDialog issue={i} status={status} onOpenChange={(o) => !o && setStatus(null)} />
       <ShareCostDialog issue={i} open={sharing} onOpenChange={setSharing} />

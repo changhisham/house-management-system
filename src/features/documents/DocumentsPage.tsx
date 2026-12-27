@@ -1,8 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { Download, Eye, FileText, FolderOpen, Image as ImageIcon, Loader2, Pencil, ScrollText, Trash2, Upload } from 'lucide-react'
+import { Download, Eye, FileText, FolderOpen, Image as ImageIcon, Loader2, Pencil, Trash2, Upload } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { Card } from '@/components/ui/card'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
@@ -75,10 +74,10 @@ function UploadDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (o:
             onClick={() => inputRef.current?.click()}
             onDragOver={(e) => e.preventDefault()}
             onDrop={(e) => { e.preventDefault(); pick(e.dataTransfer.files[0]) }}
-            className="flex w-full flex-col items-center gap-2 rounded-xl border-2 border-dashed p-6 text-sm text-muted-foreground transition-colors hover:border-primary/50 hover:bg-primary/5"
+            className="flex w-full flex-col items-center gap-2 rounded-xl border border-dashed border-input p-6 text-sm text-muted-foreground transition-colors hover:border-primary hover:bg-accent"
           >
             <Upload className="size-5" />
-            {file ? <span className="font-medium text-foreground">{file.name} · {formatBytes(file.size)}</span> : 'Choose a file or drop it here (PDF or photo, up to 25 MB)'}
+            {file ? <span className="font-medium text-foreground">{file.name}, {formatBytes(file.size)}</span> : 'Choose a file or drop it here (PDF or photo, up to 25 MB)'}
           </button>
           <input ref={inputRef} type="file" className="hidden" accept={ACCEPTED_TYPES.join(',')} onChange={(e) => pick(e.target.files?.[0])} />
           {error && <p className="text-xs text-destructive">{error}</p>}
@@ -169,10 +168,10 @@ export default function DocumentsPage() {
       key: 'title', header: 'Document', primary: true, value: (d) => `${d.title} ${d.file_name} ${d.notes ?? ''}`,
       cell: (d) => (
         <span className="flex items-center gap-2.5">
-          <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground">{isImage(d.mime_type) ? <ImageIcon className="size-4" /> : <FileText className="size-4" />}</span>
+          <span className="shrink-0 text-muted-foreground">{isImage(d.mime_type) ? <ImageIcon className="size-4.5" /> : <FileText className="size-4.5" />}</span>
           <span className="min-w-0">
             <span className="block truncate font-medium">{d.title}</span>
-            <span className="block truncate text-xs text-muted-foreground">{d.file_name} · {formatBytes(d.size_bytes)}</span>
+            <span className="block truncate text-xs text-muted-foreground">{formatBytes(d.size_bytes)}, {d.file_name}</span>
           </span>
         </span>
       ),
@@ -188,7 +187,7 @@ export default function DocumentsPage() {
     { key: 'expires', header: 'Expires', mobileHidden: true, value: (d) => d.expires_on ?? '', cell: (d) => <ExpiryText doc={d} /> },
     { key: 'added', header: 'Added', value: (d) => d.created_at, cell: (d) => <span className="whitespace-nowrap">{formatDate(d.created_at)} <span className="block text-xs text-muted-foreground">{uploader(d)}</span></span> },
     {
-      key: 'actions', header: '', sortable: false, align: 'right',
+      key: 'actions', header: '', sortable: false, className: 'text-right',
       cell: (d) => (
         <span className="flex justify-end gap-0.5" onClick={(e) => e.stopPropagation()}>
           <Button size="icon" variant="ghost" className="size-8" onClick={() => preview.open(d)} aria-label={`Preview ${d.title}`}><Eye /></Button>
@@ -203,28 +202,18 @@ export default function DocumentsPage() {
   return (
     <>
       <PageHeader title="Documents" description="Every file in the house in one place: the tenancy agreement, receipts, bills, warranties and photos." actions={<Button onClick={() => setUploading(true)} disabled={!online}><Upload /> Upload</Button>} />
-      <div className="mb-6 grid gap-3 sm:grid-cols-3">
-        <Card className="gap-2 p-4 sm:col-span-2">
-          <div className="flex items-center gap-3">
-            <span className="flex size-9 items-center justify-center rounded-lg bg-primary/10 text-primary"><ScrollText className="size-4" /></span>
-            <div className="min-w-0 flex-1">
-              <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Tenancy agreement</p>
-              {key.agreement ? <p className="truncate font-semibold">{key.agreement.title}</p> : <p className="text-sm text-muted-foreground">Not uploaded yet</p>}
-            </div>
-            {key.agreement ? (
-              <Button size="sm" variant="outline" onClick={() => preview.open(key.agreement!)}><Eye /> Open</Button>
-            ) : (
-              <Button size="sm" variant="outline" onClick={() => setUploading(true)} disabled={!online}><Upload /> Upload</Button>
-            )}
-          </div>
-          {key.agreement && <p className="text-sm">Expires: <ExpiryText doc={key.agreement} /></p>}
-        </Card>
-        <Card className="gap-1 p-4">
-          <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Files</p>
-          <p className="text-xl font-semibold">{(docs.data ?? []).length}</p>
-          <p className="text-xs text-muted-foreground">{key.standalone} house documents · {key.attached} attached to records{key.expiring ? ` · ${key.expiring} expiring soon` : ''}</p>
-        </Card>
-      </div>
+      <section className="mb-7 flex flex-wrap items-center justify-between gap-x-6 gap-y-3 rounded-xl bg-accent px-5 py-4">
+        <div className="min-w-0">
+          <h2 className="text-sm text-accent-foreground">Tenancy agreement</h2>
+          {key.agreement ? <p className="title truncate text-lg">{key.agreement.title}</p> : <p className="font-medium">Not uploaded yet</p>}
+          {key.agreement?.expires_on && <p className="mt-0.5 text-sm">Runs until <ExpiryText doc={key.agreement} /></p>}
+        </div>
+        {key.agreement ? (
+          <Button variant="outline" onClick={() => preview.open(key.agreement!)}><Eye /> Open</Button>
+        ) : (
+          <Button variant="outline" onClick={() => setUploading(true)} disabled={!online}><Upload /> Upload</Button>
+        )}
+      </section>
       <DataTable
         data={docs.data}
         isLoading={docs.isLoading}
@@ -233,8 +222,9 @@ export default function DocumentsPage() {
         columns={columns}
         rowKey={(d) => d.id}
         onRowClick={(d) => void preview.open(d)}
-        searchPlaceholder="Search documents…"
+        searchPlaceholder="Search documents"
         initialSort={{ key: 'added', dir: 'desc' }}
+        footer={() => <span className="text-muted-foreground">{key.standalone} house documents, {key.attached} attached to records{key.expiring ? `, ${key.expiring} expiring soon` : ''}</span>}
         filters={[
           { key: 'cat', label: 'Categories', options: DOCUMENT_CATEGORIES, value: (d) => d.category },
           { key: 'src', label: 'Where', options: [{ value: 'house', label: 'House documents' }, { value: 'attached', label: 'Attached to records' }], value: (d) => (d.entity_type ? 'attached' : 'house') },

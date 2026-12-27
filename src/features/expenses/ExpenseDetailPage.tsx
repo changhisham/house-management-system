@@ -2,10 +2,9 @@ import { useEffect, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { Ban, Loader2, Save } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { Card } from '@/components/ui/card'
 import { Textarea } from '@/components/ui/textarea'
 import { Attachments } from '@/components/common/Attachments'
-import { PageHeader, Section } from '@/components/common/PageHeader'
+import { PageHeader, Section, SideLayout } from '@/components/common/PageHeader'
 import { KeyValue, MemberAvatar, Money, StatusBadge } from '@/components/common/display'
 import { ErrorState, PageLoading } from '@/components/common/states'
 import { useHousehold } from '@/hooks/useHousehold'
@@ -44,24 +43,33 @@ export default function ExpenseDetailPage() {
         back={{ to: '/expenses', label: 'Shared expenses' }}
         title={e.description}
         badge={<StatusBadge status={e.status === 'void' ? 'void' : toCents(e.outstanding_to_payer) === 0 ? 'settled' : 'open'} label={e.status !== 'void' && toCents(e.outstanding_to_payer) > 0 ? 'Owing' : undefined} />}
-        description={`${e.category_name}${e.merchant ? ` · ${e.merchant}` : ''} · ${formatDate(e.spent_on)}`}
+        description={`${e.category_name}${e.merchant ? `, ${e.merchant}` : ''}, ${formatDate(e.spent_on)}`}
         actions={e.status !== 'void' && <Button variant="outline" onClick={() => setVoiding(true)} disabled={!online}><Ban /> Void</Button>}
       />
       {e.status === 'void' && (
-        <div className="mb-5 rounded-xl border bg-muted/40 p-3 text-sm">
-          Voided on {formatDateTime(e.voided_at)} — “{e.void_reason}”. Shares were cancelled; money already repaid became credit under Balances.
+        <div className="mb-6 rounded-xl bg-muted px-4 py-3 text-sm">
+          Voided on {formatDateTime(e.voided_at)}: “{e.void_reason}”. Shares were cancelled; money already repaid became credit under Balances.
         </div>
       )}
-      <div className="grid gap-5 lg:grid-cols-[1fr_360px]">
-        <div className="space-y-6">
-          <Card className="gap-0 p-5">
-            <div className="mb-5 flex items-end justify-between">
+      <SideLayout
+        aside={<>
+          <Attachments householdId={householdId} entityType="expense" entityId={e.id} category="receipt" canEdit={e.status !== 'void' && online} label="Receipts" />
+          <Section title="Notes">
+            <Textarea rows={3} value={notes} onChange={(ev) => setNotes(ev.target.value)} maxLength={1000} placeholder="Anything housemates should know" />
+            <Button size="sm" variant="outline" className="self-end" disabled={!online || saveNotes.isPending || notes === (e.notes ?? '')} onClick={() => saveNotes.mutate({ p_expense: e.id, p_notes: notes })}>
+              {saveNotes.isPending ? <Loader2 className="animate-spin" /> : <Save />} Save notes
+            </Button>
+          </Section>
+        </>}
+      >
+          <div className="space-y-5">
+            <div className="flex items-end justify-between">
               <div>
-                <p className="text-xs uppercase tracking-wide text-muted-foreground">Amount</p>
-                <Money value={e.amount} className="text-3xl font-semibold tracking-tight" />
+                <p className="text-sm text-muted-foreground">Amount</p>
+                <Money value={e.amount} className="title text-[2rem] leading-tight" />
               </div>
               <div className="text-right">
-                <p className="text-xs uppercase tracking-wide text-muted-foreground">Still owed to {memberName(e.paid_by_member_id)}</p>
+                <p className="text-sm text-muted-foreground">Still owed to {memberName(e.paid_by_member_id)}</p>
                 <Money value={e.outstanding_to_payer} className="text-lg font-semibold" muted />
               </div>
             </div>
@@ -73,9 +81,9 @@ export default function ExpenseDetailPage() {
                 ['Added', formatDateTime(e.created_at)],
               ]}
             />
-          </Card>
+          </div>
           <Section title="Shares">
-            <ul className="divide-y rounded-xl border">
+            <ul className="rows">
               {(splits.data ?? [])
                 .slice()
                 .sort((x, y) => (member(x.member_id)?.sort_order ?? 0) - (member(y.member_id)?.sort_order ?? 0))
@@ -84,7 +92,7 @@ export default function ExpenseDetailPage() {
                     <MemberAvatar name={memberName(s.member_id)} color={member(s.member_id)?.color} size="sm" />
                     <span className="flex-1">
                       {memberName(s.member_id)}
-                      {s.member_id === e.paid_by_member_id && <span className="ml-1.5 text-xs text-muted-foreground">(paid — covered)</span>}
+                      {s.member_id === e.paid_by_member_id && <span className="ml-1.5 text-xs text-muted-foreground">(paid)</span>}
                     </span>
                     {s.percent_bp !== null && <span className="text-xs text-muted-foreground">{(s.percent_bp / 100).toFixed(2)}%</span>}
                     <Money value={s.share_amount} className="font-medium" />
@@ -95,20 +103,7 @@ export default function ExpenseDetailPage() {
           <Section title="Who owes whom">
             <ObligationList obligations={obligations.data} isLoading={obligations.isLoading} emptyText="No one owes anything for this expense." onPay={e.status === 'recorded' ? onPay : undefined} />
           </Section>
-        </div>
-        <div className="space-y-5">
-          <Card className="gap-0 p-4">
-            <Attachments householdId={householdId} entityType="expense" entityId={e.id} category="receipt" canEdit={e.status !== 'void' && online} label="Receipts" />
-          </Card>
-          <Card className="gap-3 p-4">
-            <h3 className="text-sm font-semibold">Notes</h3>
-            <Textarea rows={3} value={notes} onChange={(ev) => setNotes(ev.target.value)} maxLength={1000} placeholder="Anything housemates should know" />
-            <Button size="sm" variant="outline" className="self-end" disabled={!online || saveNotes.isPending || notes === (e.notes ?? '')} onClick={() => saveNotes.mutate({ p_expense: e.id, p_notes: notes })}>
-              {saveNotes.isPending ? <Loader2 className="animate-spin" /> : <Save />} Save notes
-            </Button>
-          </Card>
-        </div>
-      </div>
+      </SideLayout>
       <VoidDialog
         open={voiding}
         onOpenChange={setVoiding}

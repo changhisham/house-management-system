@@ -2,12 +2,11 @@ import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Bell, CheckCheck, Settings } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { Card } from '@/components/ui/card'
-import { PageHeader } from '@/components/common/PageHeader'
+import { PageHeader, Section } from '@/components/common/PageHeader'
+import { FilterChip } from '@/components/common/Toggles'
 import { EmptyState, ErrorState, LoadingState } from '@/components/common/states'
 import { useOnline } from '@/hooks/useOnline'
 import { addDaysISO, formatDate, todayISO, toISODate } from '@/lib/dates'
-import { cn } from '@/lib/utils'
 import type { NotificationCategory } from '@/lib/types'
 import { CATEGORIES, CATEGORY_KEYS, useMarkRead, useNotifications } from './api'
 import { NotificationList } from './NotificationList'
@@ -47,13 +46,9 @@ export default function NotificationsPage() {
       />
       <div className="mb-5 flex flex-wrap gap-1.5">
         {(['all', ...CATEGORY_KEYS] as Array<NotificationCategory | 'all'>).map((c) => (
-          <button key={c} type="button" aria-pressed={cat === c} onClick={() => setCat(c)} className={cn('rounded-full border px-2.5 py-1 text-xs font-medium', cat === c ? 'border-primary/50 bg-primary/10 text-primary' : 'text-muted-foreground')}>
-            {c === 'all' ? 'Everything' : CATEGORIES[c].label}
-          </button>
+          <FilterChip key={c} on={cat === c} onClick={() => setCat(c)}>{c === 'all' ? 'Everything' : CATEGORIES[c].label}</FilterChip>
         ))}
-        <button type="button" aria-pressed={unreadOnly} onClick={() => setUnreadOnly((v) => !v)} className={cn('rounded-full border px-2.5 py-1 text-xs font-medium sm:ml-auto', unreadOnly ? 'border-primary/50 bg-primary/10 text-primary' : 'text-muted-foreground')}>
-          Unread only{unread ? ` · ${unread}` : ''}
-        </button>
+        <FilterChip on={unreadOnly} onClick={() => setUnreadOnly((v) => !v)} className="sm:ml-auto">Unread only{unread ? ` (${unread})` : ''}</FilterChip>
       </div>
       {list.isLoading ? (
         <LoadingState rows={6} />
@@ -62,14 +57,11 @@ export default function NotificationsPage() {
       ) : groups.length === 0 ? (
         <EmptyState icon={Bell} title={unreadOnly ? 'No unread notifications' : 'No notifications yet'} description="You’ll be told when you owe money, get a chore, someone repays you, or there’s a new notice or repair." />
       ) : (
-        <div className="space-y-5">
+        <div className="max-w-3xl space-y-8">
           {groups.map(([label, items]) => (
-            <section key={label}>
-              <h2 className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">{label}</h2>
-              <Card className="gap-0 p-1.5">
-                <NotificationList items={items} onOpen={(n) => !n.read_at && markRead.mutate({ ids: [n.id] })} />
-              </Card>
-            </section>
+            <Section key={label} title={label}>
+              <div className="-mx-3"><NotificationList items={items} onOpen={(n) => !n.read_at && markRead.mutate({ ids: [n.id] })} /></div>
+            </Section>
           ))}
         </div>
       )}

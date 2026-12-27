@@ -66,13 +66,13 @@ export function useReminders() {
         continue
       }
       if (!(mine && d <= (c.remind_days_before ?? choreDays)) && !(!c.assigned_member_id && d < 0)) continue
-      out.push({ key: `chore:${c.id}`, kind: 'chore', tone: toneFor(d), title: c.title, detail: mine ? whenText(d, c.due_date) : `${whenText(d, c.due_date)} · unassigned`, to: `/chores/${c.id}`, sort: c.due_date })
+      out.push({ key: `chore:${c.id}`, kind: 'chore', tone: toneFor(d), title: c.title, detail: mine ? whenText(d, c.due_date) : `${whenText(d, c.due_date)}, unassigned`, to: `/chores/${c.id}`, sort: c.due_date })
     }
     for (const b of bills.data ?? []) {
       if (b.status !== 'unpaid' || !b.due_date) continue
       const d = daysUntil(b.due_date)!
       if (d > billDays) continue
-      out.push({ key: `bill:${b.id}`, kind: 'bill', tone: toneFor(d), title: `Pay ${b.title}`, detail: `${whenText(d, b.due_date)} · ${formatMoney(toCents(b.amount))}`, to: `/bills/${b.id}`, sort: b.due_date })
+      out.push({ key: `bill:${b.id}`, kind: 'bill', tone: toneFor(d), title: `Pay ${b.title}`, detail: `${whenText(d, b.due_date)}, ${formatMoney(toCents(b.amount))}`, to: `/bills/${b.id}`, sort: b.due_date })
     }
     const myRent = new Map((owed.data ?? []).filter((o) => o.source_type === 'rent' && o.debtor_member_id === me.id).map((o) => [o.source_id, o]))
     for (const p of rent.data ?? []) {
@@ -80,9 +80,9 @@ export function useReminders() {
       const d = daysUntil(p.due_date)!
       if (d > billDays) continue
       const share = myRent.get(p.id)
-      if (share) out.push({ key: `rent-share:${p.id}`, kind: 'rent', tone: toneFor(d), title: `Your rent share · ${monthLabel(p.period_month)}`, detail: `${whenText(d, p.due_date)} · ${formatMoney(toCents(share.outstanding))} to ${memberName(share.creditor_member_id)}`, to: `/rent/${p.id}`, sort: p.due_date })
+      if (share) out.push({ key: `rent-share:${p.id}`, kind: 'rent', tone: toneFor(d), title: `Your rent share for ${monthLabel(p.period_month)}`, detail: `${whenText(d, p.due_date)}, ${formatMoney(toCents(share.outstanding))} to ${memberName(share.creditor_member_id)}`, to: `/rent/${p.id}`, sort: p.due_date })
       if (p.collector_member_id === me.id && toCents(p.landlord_remaining) > 0)
-        out.push({ key: `rent-landlord:${p.id}`, kind: 'rent', tone: toneFor(d), title: `Pay the landlord · ${monthLabel(p.period_month)}`, detail: `${whenText(d, p.due_date)} · ${formatMoney(toCents(p.landlord_remaining))} left`, to: `/rent/${p.id}`, sort: p.due_date })
+        out.push({ key: `rent-landlord:${p.id}`, kind: 'rent', tone: toneFor(d), title: `Pay the landlord for ${monthLabel(p.period_month)}`, detail: `${whenText(d, p.due_date)}, ${formatMoney(toCents(p.landlord_remaining))} left`, to: `/rent/${p.id}`, sort: p.due_date })
     }
     for (const o of owed.data ?? []) {
       if (o.debtor_member_id !== me.id || o.source_type === 'rent' || !o.due_date) continue
@@ -103,7 +103,7 @@ export function useReminders() {
       const at = new Date(i.scheduled_for)
       const d = daysUntil(toISODate(at))!
       if (d < 0 || d > 1) continue
-      out.push({ key: `repair:${i.id}`, kind: 'repair', tone: d === 0 ? 'today' : 'soon', title: `Repair visit: ${i.title}`, detail: `${d === 0 ? 'Today' : 'Tomorrow'}, ${format(at, 'h:mm a')}${i.contractor_name ? ` · ${i.contractor_name}` : ''}`, to: `/maintenance/${i.id}`, sort: toISODate(at) })
+      out.push({ key: `repair:${i.id}`, kind: 'repair', tone: d === 0 ? 'today' : 'soon', title: `Repair visit: ${i.title}`, detail: `${d === 0 ? 'Today' : 'Tomorrow'}, ${format(at, 'h:mm a')}${i.contractor_name ? `, ${i.contractor_name}` : ''}`, to: `/maintenance/${i.id}`, sort: toISODate(at) })
     }
     for (const n of notices.data ?? []) {
       if (n.read_by_me || !n.is_important) continue
@@ -122,7 +122,7 @@ export function useReminders() {
     }
     const names = new Map((repeating.data ?? []).map((t) => [t.id, t.title]))
     for (const r of awaiting.data ?? []) {
-      out.push({ key: `enter:${r.id}`, kind: 'bill', tone: 'today', title: `Enter this month’s ${names.get(r.recurring_bill_id) ?? 'bill'}`, detail: r.note ?? `${format(new Date(`${r.period_month}T00:00:00`), 'MMMM yyyy')} · add the amount when it arrives`, to: '/bills?tab=repeating', sort: r.period_month })
+      out.push({ key: `enter:${r.id}`, kind: 'bill', tone: 'today', title: `Enter this month’s ${names.get(r.recurring_bill_id) ?? 'bill'}`, detail: r.note ?? `${format(new Date(`${r.period_month}T00:00:00`), 'MMMM yyyy')}, add the amount when it arrives`, to: '/bills?tab=repeating', sort: r.period_month })
     }
     const rank = { overdue: 0, today: 1, soon: 2 }
     return out.sort((a, b) => rank[a.tone] - rank[b.tone] || a.sort.localeCompare(b.sort))
