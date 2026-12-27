@@ -118,8 +118,9 @@ export default function CalendarPage() {
   const rangeEnd = view === 'agenda' ? addDaysISO(today, 60) : grid[41]
   const cal = useCalendarItems(rangeStart, rangeEnd)
   const visible = useMemo(
-    () => cal.items.filter((i) => kinds.has(i.kind) && (!mineOnly || i.kind === 'event' || i.kind === 'bill' || i.kind === 'rent' || i.kind === 'repair' || i.memberId === me?.id || (i.kind === 'chore' && !i.memberId))),
-    [cal.items, kinds, mineOnly, me?.id],
+    // The Upcoming list shows a whole-week turn once instead of repeating it every day.
+    () => cal.items.filter((i) => !(view === 'agenda' && i.continues) && kinds.has(i.kind) && (!mineOnly || i.kind === 'event' || i.kind === 'bill' || i.kind === 'rent' || i.kind === 'repair' || i.memberId === me?.id || (i.kind === 'chore' && !i.memberId))),
+    [cal.items, view, kinds, mineOnly, me?.id],
   )
   const byDay = useMemo(() => {
     const m = new Map<string, CalItem[]>()

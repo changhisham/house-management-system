@@ -6,7 +6,7 @@ import { useMemo } from 'react'
 import { format } from 'date-fns'
 import { CalendarHeart, DoorOpen, Hammer, KeyRound, PartyPopper, Search, StickyNote, type LucideIcon } from 'lucide-react'
 import { useHousehold } from '@/hooks/useHousehold'
-import { addDaysISO, parseDate, toISODate } from '@/lib/dates'
+import { addDaysISO, daysInRange, parseDate, toISODate } from '@/lib/dates'
 import { projectTurns } from '@/lib/chores/rotation'
 import { expandOccurrences, type Occurrence } from '@/lib/recurrence'
 import type { EventCategory, HouseEvent } from '@/lib/types'
@@ -48,6 +48,8 @@ export interface CalItem {
   to?: string
   color: string
   done?: boolean
+  /** A later day of a whole-week/month turn already listed on an earlier day. */
+  continues?: boolean
   memberId?: string | null
   event?: Occurrence<HouseEvent>
 }
@@ -77,16 +79,15 @@ export function useCalendarItems(rangeStart: string, rangeEnd: string) {
       out.push({ key: `rent:${p.id}`, date: p.due_date, kind: 'rent', title: `Rent for ${monthLabel(p.period_month)}`, subtitle: `${memberName(p.collector_member_id)} pays the landlord`, sortTime: '00:00', to: `/rent/${p.id}`, color: KIND_META.rent.color, done: p.status === 'settled' })
     }
     for (const c of chores.data ?? []) {
-      // Whole-week turns show on the day they start, with when they end.
-      const day = c.starts_on ?? c.due_date
-      if (c.status === 'cancelled' || !inRange(day)) continue
+      const first = c.starts_on ?? c.due_date
+      if (c.status === 'cancelled' || !first) continue
       const who = c.assigned_member_id ? memberName(c.assigned_member_id) : 'Anyone'
-      out.push({ key: `chore:${c.id}`, date: day, kind: 'chore', title: c.title, subtitle: c.starts_on ? `${who}, until ${format(new Date(`${c.due_date}T00:00:00`), 'EEE d MMM')}` : who, sortTime: '00:02', to: `/chores/${c.id}`, color: KIND_META.chore.color, done: c.status === 'done' || c.status === 'skipped', memberId: c.assigned_member_id })
+      // Whole-week turns show on every day they cover; later days sort last so they don't crowd out one-day items.
+      daysInRange(first, c.due_date ?? first, rangeStart, rangeEnd).forEach((day, i) => out.push({ key: `chore:${c.id}:${day}`, date: day, continues: i > 0, kind: 'chore', title: c.title, subtitle: c.starts_on ? `${who}, until ${format(new Date(`${c.due_date}T00:00:00`), 'EEE d MMM')}` : who, sortTime: i > 0 ? '24:00' : '00:02', to: `/chores/${c.id}`, color: KIND_META.chore.color, done: c.status === 'done' || c.status === 'skipped', memberId: c.assigned_member_id }))
     }
     for (const r of rotations.data ?? []) {
       for (const t of projectTurns(r, rangeEnd)) {
-        if (t.due < rangeStart) continue
-        out.push({ key: `turn:${r.id}:${t.seq}`, date: t.due, kind: 'turn', title: r.title, subtitle: r.turn_length === 'period' ? `${memberName(t.memberId)}’s ${r.frequency === 'monthly' ? 'month' : 'week'} (planned), until ${format(new Date(`${t.end}T00:00:00`), 'EEE d MMM')}` : `${memberName(t.memberId)}’s turn (planned)`, sortTime: '00:03', to: '/chores?tab=rotations', color: KIND_META.turn.color, memberId: t.memberId })
+        daysInRange(t.due, t.end, rangeStart, rangeEnd).forEach((day, i) => out.push({ key: `turn:${r.id}:${t.seq}:${day}`, date: day, continues: i > 0, kind: 'turn', title: r.title, subtitle: r.turn_length === 'period' ? `${memberName(t.memberId)}’s ${r.frequency === 'monthly' ? 'month' : 'week'} (planned), until ${format(new Date(`${t.end}T00:00:00`), 'EEE d MMM')}` : `${memberName(t.memberId)}’s turn (planned)`, sortTime: i > 0 ? '24:01' : '00:03', to: '/chores?tab=rotations', color: KIND_META.turn.color, memberId: t.memberId }))
       }
     }
     for (const i of issues.data ?? []) {
