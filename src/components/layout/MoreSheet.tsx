@@ -1,7 +1,8 @@
 import { useRef } from 'react'
 import { Link, useLocation } from 'react-router-dom'
-import { ChevronRight } from 'lucide-react'
-import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
+import { ChevronRight, X } from 'lucide-react'
+import { Button } from '@/components/ui/button'
+import { Sheet, SheetClose, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { AppVersion, NavRowGroup, type NavRow } from '@/components/common/NavRows'
 import { MemberAvatar } from '@/components/common/display'
 import { memberDisplayName, useHousehold } from '@/hooks/useHousehold'
@@ -77,7 +78,8 @@ export function MoreSheet({ open, onOpenChange, items }: { open: boolean; onOpen
       <SheetContent
         ref={scroller}
         side="bottom"
-        className="gap-0 overflow-y-auto pt-safe pb-safe outline-none data-[side=bottom]:h-dvh data-[side=bottom]:border-t-0"
+        showCloseButton={false}
+        className="gap-0 overflow-y-auto pb-safe outline-none data-[side=bottom]:h-dvh data-[side=bottom]:border-t-0"
         onScroll={(e) => (savedScroll = e.currentTarget.scrollTop)}
         onOpenAutoFocus={(e) => {
           // Restore the last position instead of jumping to the top (focus would scroll to the close button).
@@ -90,12 +92,20 @@ export function MoreSheet({ open, onOpenChange, items }: { open: boolean; onOpen
         }}
         tabIndex={-1}
       >
-        <SheetHeader className="px-4 pt-5 pb-3">
-          <SheetTitle className="title text-[1.625rem]">More</SheetTitle>
-          <SheetDescription>Everything else in your house</SheetDescription>
-        </SheetHeader>
+        {/* Pinned, and clear of the notch: this whole sheet scrolls, and the close button must never scroll away with it. */}
+        <div className="sticky top-0 z-10 bg-popover pt-safe">
+          <SheetHeader className="flex-row items-start justify-between gap-3 border-b px-4 pt-4 pb-3">
+            <div>
+              <SheetTitle className="title text-[1.625rem]">More</SheetTitle>
+              <SheetDescription>Everything else in your house</SheetDescription>
+            </div>
+            <SheetClose asChild>
+              <Button variant="ghost" className="-mr-2 size-11" aria-label="Close"><X className="size-5" /></Button>
+            </SheetClose>
+          </SheetHeader>
+        </div>
 
-        <div className="space-y-8 px-4 pb-8">
+        <div className="space-y-8 px-4 pt-4 pb-8">
           {household && (
             <Link to="/members" onClick={close} className="flex items-center gap-3 rounded-xl bg-sidebar p-4 transition-colors active:bg-accent">
               <span className="min-w-0 flex-1">
