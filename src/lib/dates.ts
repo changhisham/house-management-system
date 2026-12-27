@@ -56,6 +56,13 @@ export function addDaysISO(iso: string, days: number): string {
   return toISODate(d)
 }
 
+/** Every day from `first` to `last` that falls inside the range `from`..`to` (all inclusive). */
+export function daysInRange(first: string, last: string, from: string, to: string): string[] {
+  const out: string[] = []
+  for (let d = first > from ? first : from; d <= last && d <= to; d = addDaysISO(d, 1)) out.push(d)
+  return out
+}
+
 export function startOfMonthISO(d = new Date()): string {
   return toISODate(new Date(d.getFullYear(), d.getMonth(), 1))
 }
