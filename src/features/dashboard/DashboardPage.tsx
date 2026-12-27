@@ -26,6 +26,7 @@ import { BillsToEnter } from '@/features/bills/Recurring'
 import { useReminders } from '@/features/reminders/useReminders'
 import { useAnnouncements } from '@/features/house/api'
 import { formatRelative } from '@/lib/dates'
+import { MonthDue } from './MonthDue'
 import { expandOccurrences } from '@/lib/recurrence'
 import { format } from 'date-fns'
 
@@ -143,6 +144,8 @@ export default function DashboardPage() {
 
       <div className="mt-6 grid gap-6 lg:grid-cols-3 *:min-w-0">
         <div className="space-y-6 lg:col-span-2">
+          <MonthDue />
+
           <Section title="What you owe" actions={iOwe.length > 0 && <Button size="sm" variant="ghost" asChild><Link to="/balances">All balances <ArrowRight /></Link></Button>}>
             {mineOpen.isLoading ? (
               <LoadingState rows={2} />

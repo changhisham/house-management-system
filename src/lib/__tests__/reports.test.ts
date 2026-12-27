@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { monthsBetween, summarizeChores, summarizeCosts, summarizeMembers, summarizeTransfers } from '../reports'
+import { billMonth, monthShares, monthsBetween, summarizeChores, summarizeCosts, summarizeMembers, summarizeTransfers } from '../reports'
 import type { Chore, CostLine, MemberCost, Transfer } from '../types'
 
 const range = { start: '2027-01-01', end: '2027-03-31' }
@@ -43,6 +43,26 @@ describe('summarizeMembers', () => {
     const s = summarizeMembers(rows, ['a', 'b', 'c'], range)
     expect(s.find((m) => m.memberId === 'b')).toEqual({ memberId: 'b', shareCents: 6213, paidCents: 18640, diffCents: 12427 })
     expect(s.reduce((a, m) => a + m.diffCents, 0)).toBe(0)
+  })
+})
+
+describe('billMonth', () => {
+  it('uses the end of the billing period, then the due date, then the day it was added', () => {
+    expect(billMonth({ billing_end: '2026-12-31', due_date: '2027-01-20', created_at: '2027-01-02T04:00:00Z' })).toBe('2026-12-01')
+    expect(billMonth({ billing_end: null, due_date: '2027-01-20', created_at: '2026-12-28T04:00:00Z' })).toBe('2027-01-01')
+    expect(billMonth({ billing_end: null, due_date: null, created_at: '2026-12-15T04:00:00Z' })).toBe('2026-12-01')
+  })
+})
+
+describe('monthShares', () => {
+  const cost = (member_id: string, kind: MemberCost['kind'], share: string, source_id = 's', paid = '0'): MemberCost => ({ household_id: 'h', member_id, kind, source_id, spent_on: '2027-01-20', share, paid })
+  it('lists rent and every bill per person, ignoring who paid upfront', () => {
+    const s = monthShares([cost('a', 'rent', '800.00'), cost('a', 'bill', '62.14', 'tnb'), cost('a', 'bill', '0.10', 'water'), cost('a', 'bill', '0', 'tnb', '186.40'), cost('a', 'expense', '9.00'), cost('gone', 'bill', '5.00', 'tnb')], ['a', 'b'])
+    expect(s).toEqual([
+      { memberId: 'a', rentCents: 80000, bills: { tnb: 6214, water: 10 }, totalCents: 86224 },
+      { memberId: 'b', rentCents: 0, bills: {}, totalCents: 0 },
+      { memberId: 'gone', rentCents: 0, bills: { tnb: 500 }, totalCents: 500 },
+    ])
   })
 })
 
