@@ -85,7 +85,7 @@ function useExport() {
 }
 
 export default function CalendarPage() {
-  const { settings, me } = useHousehold()
+  const { settings, me, memberName } = useHousehold()
   const online = useOnline()
   const navigate = useNavigate()
   const [params, setParams] = useSearchParams()
@@ -221,7 +221,10 @@ export default function CalendarPage() {
                       {items.slice(0, 3).map((i) => (
                         <span key={i.key} className={cn('flex items-center gap-1 truncate rounded px-1 text-[11px] leading-5', i.done && 'line-through opacity-60', i.kind === 'turn' && 'opacity-70')} style={{ backgroundColor: `color-mix(in oklch, ${i.color} 14%, transparent)` }}>
                           <span className="size-1.5 shrink-0 rounded-full" style={{ backgroundColor: i.color }} />
-                          <span className="truncate">{i.title}</span>
+                          <span className="min-w-0">
+                            <span className="block truncate">{i.title}</span>
+                            {(i.kind === 'chore' || i.kind === 'turn') && <span className="block truncate text-[10px] leading-4 text-muted-foreground">{i.memberId ? memberName(i.memberId) : 'Anyone'}</span>}
+                          </span>
                         </span>
                       ))}
                       {items.length > 3 && <span className="px-1 text-[11px] text-muted-foreground">+{items.length - 3} more</span>}
