@@ -69,8 +69,8 @@ export function RemarkForm({ open, onOpenChange, remark, onSaved }: { open: bool
               const meta = REMARK_KINDS[k]
               const Icon = meta.icon
               return (
-                <button key={k} type="button" role="radio" aria-checked={kind === k} onClick={() => form.setValue('kind', k)} className={cn('flex flex-col items-center gap-1 rounded-lg border p-2.5 text-xs font-medium transition-colors', kind === k ? 'border-primary bg-accent text-accent-foreground' : 'text-muted-foreground hover:bg-muted/50')}>
-                  <Icon className="size-4" /> {meta.label}
+                <button key={k} type="button" role="radio" aria-checked={kind === k} onClick={() => form.setValue('kind', k)} className={cn('flex flex-col items-center gap-1 rounded-lg border p-2.5 text-xs font-medium transition-colors', kind === k ? 'border-primary/50 bg-primary/10 text-foreground' : 'text-muted-foreground hover:bg-muted/50')}>
+                  <Icon className="size-4" style={{ color: meta.color }} /> {meta.label}
                 </button>
               )
             })}

@@ -3,9 +3,10 @@ import { useNavigate, useParams } from 'react-router-dom'
 import { format } from 'date-fns'
 import { CalendarPlus, Pencil, Trash2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { Card } from '@/components/ui/card'
 import { CommentThread } from '@/components/common/Comments'
 import { ConfirmDialog } from '@/components/common/ConfirmDialog'
-import { PageHeader, Section, SideLayout } from '@/components/common/PageHeader'
+import { PageHeader } from '@/components/common/PageHeader'
 import { KeyValue } from '@/components/common/display'
 import { ErrorState, PageLoading } from '@/components/common/states'
 import { useHousehold } from '@/hooks/useHousehold'
@@ -68,33 +69,37 @@ export default function EventDetailPage() {
           </>
         }
       />
-      <SideLayout
-        aside={upcoming.length > 0 && (
-          <Section title="Next dates">
-            <ul className="rows text-sm">
-              {upcoming.map((o) => (
-                <li key={o.key} className="flex justify-between px-3 py-2">
-                  <span>{format(o.start, 'EEE d MMM yyyy')}</span>
-                  <span className="text-muted-foreground">{e.all_day ? 'All day' : format(o.start, 'h:mm a')}</span>
-                </li>
-              ))}
-            </ul>
-          </Section>
-        )}
-      >
-          <div className="space-y-5">
+      <div className="grid gap-5 lg:grid-cols-[1fr_320px]">
+        <div className="space-y-6">
+          <Card className="gap-5 p-5">
             <div className="flex items-center gap-3">
-              <Icon className="size-5 shrink-0" style={{ color: meta.color }} aria-hidden="true" />
+              <span className="flex size-11 items-center justify-center rounded-xl" style={{ backgroundColor: `color-mix(in oklch, ${meta.color} 16%, transparent)`, color: meta.color }}><Icon className="size-5" /></span>
               <div>
-                <p className="title text-lg">{when}</p>
+                <p className="font-semibold">{when}</p>
                 {e.location && <p className="text-sm text-muted-foreground">{e.location}</p>}
               </div>
             </div>
             {e.description && <p className="whitespace-pre-wrap text-sm">{e.description}</p>}
             <KeyValue items={[['Repeats', describeRepeat(e)], ['Reminder', reminderLabel(e.remind_minutes_before)], ['Added by', memberName(e.created_by_member_id)], ['Added', formatDateTime(e.created_at)]]} />
-          </div>
-          <CommentThread targetType="house_event" targetId={e.id} />
-      </SideLayout>
+          </Card>
+          <Card className="p-5">
+            <CommentThread targetType="house_event" targetId={e.id} />
+          </Card>
+        </div>
+        {upcoming.length > 0 && (
+          <Card className="h-fit gap-2 p-4">
+            <h3 className="text-sm font-semibold">Next dates</h3>
+            <ul className="space-y-1.5 text-sm">
+              {upcoming.map((o) => (
+                <li key={o.key} className="flex justify-between rounded-md bg-muted/50 px-2.5 py-1.5">
+                  <span>{format(o.start, 'EEE d MMM yyyy')}</span>
+                  <span className="text-muted-foreground">{e.all_day ? 'All day' : format(o.start, 'h:mm a')}</span>
+                </li>
+              ))}
+            </ul>
+          </Card>
+        )}
+      </div>
       <EventForm open={editing} onOpenChange={setEditing} event={e} />
       <ConfirmDialog open={deleting} onOpenChange={setDeleting} title={`Delete “${e.title}”?`} description={e.recurrence !== 'none' ? 'This removes every repeat of the event, and its comments.' : 'This removes the event and its comments.'} confirmLabel="Delete event" destructive onConfirm={() => remove.mutateAsync({ p_event: e.id })} />
     </>

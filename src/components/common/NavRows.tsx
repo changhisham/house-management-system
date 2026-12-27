@@ -14,16 +14,18 @@ export interface NavRow {
   active?: boolean
 }
 
-/** A titled group of tappable rows: icon, name, one-line description, arrow. */
+/** A titled group of tappable rows: tinted icon, name, one-line description, arrow. */
 export function NavRowGroup({ title, rows, onNavigate, className }: { title?: string; rows: NavRow[]; onNavigate?: () => void; className?: string }) {
   return (
-    <section className={className}>
-      {title && <h3 className="border-b pb-2 text-sm font-semibold">{title}</h3>}
-      <ul className="rows">
+    <section className={cn('space-y-2', className)}>
+      {title && <h3 className="px-1 text-xs font-semibold uppercase tracking-[0.12em] text-primary">{title}</h3>}
+      <ul className="divide-y overflow-hidden rounded-2xl border bg-card">
         {rows.map((r) => (
           <li key={r.to}>
-            <Link to={r.to} onClick={onNavigate} className={cn('flex items-center gap-3.5 rounded-lg px-3 py-3 transition-colors hover:bg-muted active:bg-accent', r.active && 'bg-accent')}>
-              <r.icon className="size-5 shrink-0 text-primary" aria-hidden="true" />
+            <Link to={r.to} onClick={onNavigate} className={cn('flex items-center gap-3 px-4 py-3 transition-colors hover:bg-accent/50 active:bg-accent', r.active && 'bg-primary/5')}>
+              <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary">
+                <r.icon className="size-5" />
+              </span>
               <span className="min-w-0 flex-1">
                 <span className="block text-[15px] font-medium">{r.label}</span>
                 {r.description && <span className="block truncate text-xs text-muted-foreground">{r.description}</span>}
@@ -40,5 +42,5 @@ export function NavRowGroup({ title, rows, onNavigate, className }: { title?: st
 
 /** "HomeBase version 1.1.2", shown under the settings list. */
 export function AppVersion({ className }: { className?: string }) {
-  return <p className={cn('text-xs text-muted-foreground', className)}>HomeBase version {APP_VERSION}</p>
+  return <p className={cn('text-center text-xs text-muted-foreground', className)}>HomeBase version {APP_VERSION}</p>
 }

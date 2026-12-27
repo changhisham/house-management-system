@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Link, useNavigate, useSearchParams } from 'react-router-dom'
-import { Hammer, Plus } from 'lucide-react'
+import { useNavigate, useSearchParams } from 'react-router-dom'
+import { CalendarClock, Hammer, Plus, Wallet, Wrench } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { DataTable, type Column } from '@/components/common/DataTable'
 import { PageHeader } from '@/components/common/PageHeader'
-import { Money, StatusBadge } from '@/components/common/display'
+import { Money, StatCard, StatusBadge } from '@/components/common/display'
 import { EmptyState } from '@/components/common/states'
 import { useHousehold } from '@/hooks/useHousehold'
 import { useOnline } from '@/hooks/useOnline'
@@ -15,12 +15,12 @@ import { priorityLabel } from '@/features/chores/api'
 import { ISSUE_CATEGORIES, ISSUE_STATUS_LABEL, ISSUE_STATUS_TONE, RESPONSIBILITY, isIssueOpen, useIssues } from '@/features/house/api'
 import { IssueForm } from './IssueForm'
 
-export function IssueIcon({ issue, className = 'size-5' }: { issue: Pick<MaintenanceIssue, 'category'>; className?: string }) {
+export function IssueIcon({ issue, className = 'size-8' }: { issue: Pick<MaintenanceIssue, 'category'>; className?: string }) {
   const meta = ISSUE_CATEGORIES[issue.category] ?? ISSUE_CATEGORIES.other
   const Icon = meta.icon
   return (
-    <span className={`inline-flex ${className} shrink-0 items-center justify-center text-muted-foreground`} title={meta.label} aria-hidden="true">
-      <Icon className="size-4.5" />
+    <span className={`flex ${className} shrink-0 items-center justify-center rounded-lg`} style={{ backgroundColor: `color-mix(in oklch, ${meta.color} 16%, transparent)`, color: meta.color }} aria-hidden="true">
+      <Icon className="size-4" />
     </span>
   )
 }
@@ -51,6 +51,8 @@ export default function MaintenancePage() {
     const year = String(new Date().getFullYear())
     const upcoming = open.filter((i) => i.scheduled_for && new Date(i.scheduled_for) >= new Date()).sort((a, b) => a.scheduled_for!.localeCompare(b.scheduled_for!))
     return {
+      open: open.length,
+      urgent: open.filter((i) => i.priority === 'urgent' || i.priority === 'high').length,
       next: upcoming[0],
       spentCents: rows.filter((i) => i.responsibility === 'household' && i.actual_cost !== null && (i.resolved_at ?? i.updated_at).startsWith(year)).reduce((a, i) => a + toCents(i.actual_cost!), 0),
     }
@@ -64,12 +66,12 @@ export default function MaintenancePage() {
           <IssueIcon issue={i} />
           <div className="min-w-0">
             <p className="truncate font-medium">{i.title}</p>
-            <p className="truncate text-xs text-muted-foreground">{i.location ?? ISSUE_CATEGORIES[i.category].label}</p>
+            <p className="truncate text-xs text-muted-foreground">{[i.location, ISSUE_CATEGORIES[i.category].label].filter(Boolean).join(' · ')}</p>
           </div>
         </div>
       ),
     },
-    { key: 'status', header: 'Status', mobileHidden: true, value: (i) => i.status, cell: (i) => <IssueStatusBadge issue={i} /> },
+    { key: 'status', header: 'Status', value: (i) => i.status, cell: (i) => <IssueStatusBadge issue={i} /> },
     { key: 'priority', header: 'Priority', mobileHidden: true, value: (i) => ['low', 'medium', 'high', 'urgent'].indexOf(i.priority), cell: (i) => <span className={i.priority === 'urgent' ? 'font-medium text-destructive' : i.priority === 'high' ? 'text-warning' : 'text-muted-foreground'}>{priorityLabel(i.priority)}</span> },
     { key: 'who', header: 'Who pays', mobileHidden: true, value: (i) => i.responsibility, cell: (i) => RESPONSIBILITY[i.responsibility].short },
     { key: 'lead', header: 'Following up', mobileHidden: true, value: (i) => memberName(i.assigned_member_id), cell: (i) => (i.assigned_member_id ? memberName(i.assigned_member_id) : <span className="text-muted-foreground">—</span>) },
@@ -81,18 +83,11 @@ export default function MaintenancePage() {
   return (
     <>
       <PageHeader title="Maintenance" description="Things that need fixing, who’s on it, and who pays." actions={<Button onClick={() => setOpen(true)} disabled={!online}><Plus /> Report repair</Button>} />
-      {stats.next && (
-        <Link to={`/maintenance/${stats.next.id}`} className="mb-7 flex items-center gap-5 rounded-xl bg-accent px-5 py-4 text-accent-foreground transition-colors hover:bg-accent/70">
-          <span className="shrink-0 text-center leading-none">
-            <span className="title tabular block text-2xl">{formatDate(stats.next.scheduled_for, 'd')}</span>
-            <span className="mt-1 block text-xs">{formatDate(stats.next.scheduled_for, 'MMM')}</span>
-          </span>
-          <span className="min-w-0">
-            <span className="block text-sm">Next visit, {formatDateTime(stats.next.scheduled_for)}</span>
-            <span className="block truncate font-semibold">{stats.next.title}{stats.next.contractor_name ? ` with ${stats.next.contractor_name}` : ''}</span>
-          </span>
-        </Link>
-      )}
+      <div className="mb-6 grid gap-3 sm:grid-cols-3">
+        <StatCard label="Open repairs" value={stats.open} hint={stats.urgent ? `${stats.urgent} high priority` : 'Nothing urgent'} icon={Wrench} tone={stats.urgent ? 'amber' : 'teal'} />
+        <StatCard label="Next visit" value={stats.next ? formatDate(stats.next.scheduled_for, 'EEE d MMM') : 'None booked'} hint={stats.next ? stats.next.title : 'Set a visit time on a repair'} icon={CalendarClock} tone="blue" />
+        <StatCard label="House-paid repairs this year" value={<Money cents={stats.spentCents} />} hint="Actual costs we paid ourselves" icon={Wallet} />
+      </div>
       <DataTable
         data={issues.data}
         isLoading={issues.isLoading}
@@ -101,11 +96,9 @@ export default function MaintenancePage() {
         columns={columns}
         rowKey={(i) => i.id}
         onRowClick={(i) => navigate(`/maintenance/${i.id}`)}
-        searchPlaceholder="Search repairs"
+        searchPlaceholder="Search repairs…"
         initialSort={{ key: 'reported', dir: 'desc' }}
-        rowClassName={(i) => (isIssueOpen(i) ? undefined : 'text-muted-foreground')}
-        groupBy={{ label: (i) => ISSUE_STATUS_LABEL[i.status], order: Object.values(ISSUE_STATUS_LABEL) }}
-        footer={() => stats.spentCents > 0 && <span className="text-muted-foreground">Repairs the house paid for this year: <Money cents={stats.spentCents} className="font-medium text-foreground" /></span>}
+        rowClassName={(i) => (isIssueOpen(i) ? undefined : 'opacity-60')}
         filters={[
           { key: 'state', label: 'Open & closed', options: [{ value: 'open', label: 'Open' }, { value: 'closed', label: 'Fixed / cancelled' }], value: (i) => (isIssueOpen(i) ? 'open' : 'closed') },
           { key: 'who', label: 'Who pays', options: Object.entries(RESPONSIBILITY).map(([value, r]) => ({ value, label: r.short })), value: (i) => i.responsibility },

@@ -8,7 +8,7 @@ export const SETTINGS_SECTIONS: Array<{ value: SettingsSection; label: string; d
   { value: 'security', label: 'Security', description: 'Password and two-step login', icon: ShieldCheck },
   { value: 'household', label: 'House', description: 'House name, address and members', icon: Home },
   { value: 'money', label: 'Money', description: 'Rent day and default split', icon: Wallet },
-  { value: 'reminders', label: 'Chores and reminders', description: 'When reminders go out', icon: ClipboardCheck },
+  { value: 'reminders', label: 'Chores & reminders', description: 'When reminders go out', icon: ClipboardCheck },
   { value: 'notifications', label: 'Notifications', description: 'Phone alerts and what you hear about', icon: Bell },
   { value: 'categories', label: 'Categories', description: 'Bill and expense categories', icon: Tags },
   { value: 'appearance', label: 'Appearance', description: 'Light or dark mode', icon: Palette },

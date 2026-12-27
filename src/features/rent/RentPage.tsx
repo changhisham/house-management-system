@@ -1,7 +1,8 @@
 import { useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
-import { Home, Plus } from 'lucide-react'
+import { useNavigate } from 'react-router-dom'
+import { Building, Home, Plus } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { Card } from '@/components/ui/card'
 import { Progress } from '@/components/ui/progress'
 import { PageHeader } from '@/components/common/PageHeader'
 import { Money, StatusBadge } from '@/components/common/display'
@@ -18,7 +19,7 @@ export const RENT_STATUS_LABEL: Record<string, string> = {
   open: 'Collecting',
   collecting: 'Collecting',
   collected: 'Ready to pay landlord',
-  landlord_paid: 'Landlord paid, shares owing',
+  landlord_paid: 'Landlord paid · shares owing',
   settled: 'Settled',
   void: 'Void',
 }
@@ -36,14 +37,14 @@ export function RentProgress({ p }: { p: RentPeriod }) {
       <div>
         <div className="mb-1 flex justify-between text-xs">
           <span className="text-muted-foreground">Contributions in</span>
-          <span className="tabular"><Money cents={collected} /> of <Money cents={total} /></span>
+          <span className="tabular"><Money cents={collected} /> / <Money cents={total} /></span>
         </div>
         <Progress value={total ? (collected / total) * 100 : 0} />
       </div>
       <div>
         <div className="mb-1 flex justify-between text-xs">
           <span className="text-muted-foreground">Paid to landlord</span>
-          <span className="tabular"><Money cents={paid} /> of <Money cents={total} /></span>
+          <span className="tabular"><Money cents={paid} /> / <Money cents={total} /></span>
         </div>
         <Progress value={total ? (paid / total) * 100 : 0} />
       </div>
@@ -63,7 +64,7 @@ export default function RentPage() {
     <>
       <PageHeader
         title="Rent"
-        description="What each of you puts in every month, and what actually went to the landlord."
+        description="Everyone’s monthly contribution, and the actual payment to the landlord — tracked separately."
         actions={<Button onClick={() => setOpen(true)} disabled={!online}><Plus /> Set up month</Button>}
       />
       {periods.isLoading ? (
@@ -73,23 +74,32 @@ export default function RentPage() {
       ) : list.length === 0 ? (
         <EmptyState icon={Home} title="No rent months yet" description="Set up this month’s rent: the total, who pays the landlord, and how much each of you puts in." action={<Button onClick={() => setOpen(true)} disabled={!online}><Plus /> Set up month</Button>} />
       ) : (
-        <ol className="rows border-t">
+        <div className="grid gap-3">
           {list.map((p) => (
-            <li key={p.id} className={p.status === 'void' ? 'opacity-60' : undefined}>
-              <Link to={`/rent/${p.id}`} className="grid gap-x-8 gap-y-3 rounded-lg px-3 py-5 outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/40 md:grid-cols-[13rem_minmax(0,1fr)_11rem] md:items-center">
+            <Card
+              key={p.id}
+              role="button"
+              tabIndex={0}
+              onClick={() => navigate(`/rent/${p.id}`)}
+              onKeyDown={(e) => e.key === 'Enter' && navigate(`/rent/${p.id}`)}
+              className={`cursor-pointer gap-4 p-4 transition-colors hover:border-primary/40 sm:p-5 ${p.status === 'void' ? 'opacity-55' : ''}`}
+            >
+              <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
-                  <h2 className="title text-lg leading-tight">{monthLabel(p.period_month)}</h2>
-                  <p className="mt-0.5 text-xs text-muted-foreground">{memberName(p.collector_member_id)} pays the landlord by {formatDate(p.due_date, 'd MMM')}</p>
+                  <p className="text-base font-semibold">{monthLabel(p.period_month)}</p>
+                  <p className="text-xs text-muted-foreground">
+                    Due {formatDate(p.due_date)} · <Building className="inline size-3" /> {memberName(p.collector_member_id)} pays the landlord
+                  </p>
                 </div>
-                {p.status !== 'void' ? <RentProgress p={p} /> : <span className="hidden md:block" />}
-                <div className="flex items-center justify-between gap-2 md:flex-col md:items-end">
-                  <Money value={p.total_rent} className="text-base font-semibold" />
+                <div className="flex items-center gap-3">
+                  <Money value={p.total_rent} className="text-lg font-semibold" />
                   <StatusBadge status={p.status} label={RENT_STATUS_LABEL[p.status]} />
                 </div>
-              </Link>
-            </li>
+              </div>
+              {p.status !== 'void' && <RentProgress p={p} />}
+            </Card>
           ))}
-        </ol>
+        </div>
       )}
       <RentForm open={open} onOpenChange={setOpen} periods={list} onSaved={(id) => navigate(`/rent/${id}`)} />
     </>

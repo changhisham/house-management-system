@@ -1,11 +1,12 @@
 import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { Ban, Check, Pencil, Play, Repeat, RotateCcw, SkipForward, Trash2, UserRoundCog } from 'lucide-react'
+import { Ban, Check, History, Pencil, Play, Repeat, RotateCcw, SkipForward, Trash2, UserRoundCog } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { Card } from '@/components/ui/card'
 import { Attachments } from '@/components/common/Attachments'
 import { CommentThread } from '@/components/common/Comments'
 import { ConfirmDialog } from '@/components/common/ConfirmDialog'
-import { PageHeader, Section, SideLayout } from '@/components/common/PageHeader'
+import { PageHeader } from '@/components/common/PageHeader'
 import { KeyValue, MemberAvatar } from '@/components/common/display'
 import { ErrorState, LoadingState, PageLoading } from '@/components/common/states'
 import { useAuth } from '@/hooks/useAuth'
@@ -17,7 +18,7 @@ import { supabase } from '@/lib/supabase'
 import type { ActivityLog, Chore } from '@/lib/types'
 import { WhatsAppReminder } from '@/features/reminders/WhatsAppReminder'
 import { CHORE_CATEGORIES, CHORE_STATUS_LABEL, isOpen, priorityLabel, useChore, useHouseRpc, useHouseKey } from './api'
-import { ChoreStatusBadge, CompleteDialog, DueText, ReassignDialog } from './ChoreParts'
+import { CategoryIcon, ChoreStatusBadge, CompleteDialog, DueText, ReassignDialog } from './ChoreParts'
 import { ChoreForm } from './ChoreForm'
 
 function useChoreHistory(id: string) {
@@ -95,7 +96,7 @@ export default function ChoreDetailPage() {
         back={{ to: '/chores', label: 'Chores' }}
         title={c.title}
         badge={<ChoreStatusBadge chore={c} />}
-        description={<span className="inline-flex flex-wrap items-center gap-x-2"><span>{CHORE_CATEGORIES[c.category].label}</span><DueText chore={c} /></span>}
+        description={<span className="inline-flex flex-wrap items-center gap-x-2"><span>{CHORE_CATEGORIES[c.category].label}</span>·<DueText chore={c} /></span>}
         actions={
           open ? (
             <>
@@ -108,20 +109,15 @@ export default function ChoreDetailPage() {
           )
         }
       />
-      <SideLayout
-        aside={<>
-          <Attachments householdId={householdId} entityType="chore" entityId={c.id} category="photo" accept="image/*" canEdit={online} label="Photos" />
-          <Section title="History">
-            <Timeline chore={c} />
-          </Section>
-        </>}
-      >
-          <div className="space-y-5">
+      <div className="grid gap-5 lg:grid-cols-[1fr_340px]">
+        <div className="space-y-6">
+          <Card className="gap-5 p-5">
             <div className="flex items-center gap-3">
+              <CategoryIcon category={c.category} className="size-10" />
               <div className="min-w-0 flex-1">
-                <p className="text-sm text-muted-foreground">{open ? 'Who’s doing it' : c.status === 'done' ? 'Done by' : CHORE_STATUS_LABEL[c.status]}</p>
+                <p className="text-xs uppercase tracking-wide text-muted-foreground">{open ? 'Who’s doing it' : c.status === 'done' ? 'Done by' : CHORE_STATUS_LABEL[c.status]}</p>
                 {c.status === 'done' ? (
-                  <p className="font-semibold">{memberName(c.completed_by_member_id)} <span className="text-sm font-normal text-muted-foreground">{formatDateTime(c.completed_at)}</span></p>
+                  <p className="font-semibold">{memberName(c.completed_by_member_id)} <span className="text-sm font-normal text-muted-foreground">· {formatDateTime(c.completed_at)}</span></p>
                 ) : assignee ? (
                   <p className="flex items-center gap-2 font-semibold"><MemberAvatar name={memberName(assignee.id)} color={assignee.color} size="sm" /> {memberName(assignee.id)}</p>
                 ) : (
@@ -130,7 +126,7 @@ export default function ChoreDetailPage() {
               </div>
               {open && assignee && <WhatsAppReminder memberId={assignee.id} text={`“${c.title}” is yours to do${c.due_date ? `, due ${formatDate(c.due_date, 'EEE d MMM')}` : ''}.`} />}
             </div>
-            {c.status_note && <p className="rounded-lg bg-muted p-3 text-sm">“{c.status_note}”</p>}
+            {c.status_note && <p className="rounded-lg bg-muted/50 p-3 text-sm">“{c.status_note}”</p>}
             {c.description && <p className="whitespace-pre-wrap text-sm">{c.description}</p>}
             <KeyValue
               items={[
@@ -140,7 +136,7 @@ export default function ChoreDetailPage() {
                 ...(isTurn
                   ? ([
                       ['Rotation', <Link key="r" to="/chores?tab=rotations" className="inline-flex items-center gap-1 text-primary hover:underline"><Repeat className="size-3.5" /> Turn #{(c.occurrence_seq ?? 0) + 1}</Link>],
-                      ['Whose turn', c.rotation_member_id !== c.assigned_member_id && c.assigned_member_id ? `${memberName(c.rotation_member_id)} covered by ${memberName(c.assigned_member_id)}` : memberName(c.rotation_member_id)],
+                      ['Whose turn', c.rotation_member_id !== c.assigned_member_id && c.assigned_member_id ? `${memberName(c.rotation_member_id)} · covered by ${memberName(c.assigned_member_id)}` : memberName(c.rotation_member_id)],
                     ] as Array<[string, React.ReactNode]>)
                   : []),
                 ['Added', formatDateTime(c.created_at)],
@@ -158,9 +154,21 @@ export default function ChoreDetailPage() {
                 <Button size="sm" variant="ghost" className="text-destructive hover:text-destructive" onClick={() => setDeleting(true)} disabled={!online}><Trash2 /> Delete from history</Button>
               </div>
             )}
-          </div>
-          <CommentThread targetType="chore" targetId={c.id} />
-      </SideLayout>
+          </Card>
+          <Card className="p-5">
+            <CommentThread targetType="chore" targetId={c.id} />
+          </Card>
+        </div>
+        <div className="space-y-5">
+          <Card className="gap-0 p-4">
+            <Attachments householdId={householdId} entityType="chore" entityId={c.id} category="photo" accept="image/*" canEdit={online} label="Photos" />
+          </Card>
+          <Card className="gap-3 p-4">
+            <h3 className="flex items-center gap-2 text-sm font-semibold"><History className="size-4 text-muted-foreground" /> History</h3>
+            <Timeline chore={c} />
+          </Card>
+        </div>
+      </div>
       <CompleteDialog open={completing} onOpenChange={setCompleting} chore={c} />
       <ReassignDialog open={reassigning} onOpenChange={setReassigning} chore={c} />
       <ChoreForm open={editing} onOpenChange={setEditing} chore={c} />

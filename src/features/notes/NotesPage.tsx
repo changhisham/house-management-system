@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { NotebookPen, Pencil, Plus, Trash2 } from 'lucide-react'
 import { z } from 'zod'
 import { Button } from '@/components/ui/button'
+import { Card } from '@/components/ui/card'
 import { ConfirmDialog } from '@/components/common/ConfirmDialog'
 import { FormDialog } from '@/components/common/FormDialog'
 import { PageHeader } from '@/components/common/PageHeader'
@@ -43,23 +44,21 @@ export default function NotesPage() {
       ) : !notes.data?.length ? (
         <EmptyState icon={NotebookPen} title="No notes yet" description="Save the TNB and water account numbers, the Wi-Fi password or the guardhouse phone, so nobody has to ask." action={add} />
       ) : (
-        <ul className="rows border-t">
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {notes.data.map((n) => (
-            <li key={n.id} className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-6 gap-y-1.5 px-3 py-4 md:grid-cols-[14rem_minmax(0,1fr)_auto]">
-              <div className="min-w-0">
-                <h2 className="break-words font-semibold">{n.title}</h2>
-                <p className="mt-0.5 text-xs text-muted-foreground">Updated {formatDate(n.updated_at)}</p>
-              </div>
-              <p className="col-span-2 max-w-[68ch] whitespace-pre-wrap break-words text-[0.9375rem] leading-relaxed md:col-span-1">{n.body}</p>
-              <div className="col-start-2 row-start-1 flex items-start md:col-start-3">
-                <Button size="icon-sm" variant="ghost" onClick={() => setEditing(n)} disabled={!online} aria-label={`Edit ${n.title}`}><Pencil /></Button>
+            <Card key={n.id} className="gap-2 p-4">
+              <div className="flex items-start gap-1">
+                <h2 className="min-w-0 flex-1 break-words font-semibold">{n.title}</h2>
+                <Button size="icon" variant="ghost" className="size-8" onClick={() => setEditing(n)} disabled={!online} aria-label={`Edit ${n.title}`}><Pencil /></Button>
                 {(isOwner || n.created_by === session?.user.id) && (
-                  <Button size="icon-sm" variant="ghost" className="text-muted-foreground hover:text-destructive" onClick={() => setDeleting(n)} disabled={!online} aria-label={`Delete ${n.title}`}><Trash2 /></Button>
+                  <Button size="icon" variant="ghost" className="size-8 text-destructive hover:text-destructive" onClick={() => setDeleting(n)} disabled={!online} aria-label={`Delete ${n.title}`}><Trash2 /></Button>
                 )}
               </div>
-            </li>
+              <p className="whitespace-pre-wrap break-words text-sm">{n.body}</p>
+              <p className="mt-auto text-xs text-muted-foreground">Updated {formatDate(n.updated_at)}</p>
+            </Card>
           ))}
-        </ul>
+        </div>
       )}
       <FormDialog
         open={Boolean(editing)}

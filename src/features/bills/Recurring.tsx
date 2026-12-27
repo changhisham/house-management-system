@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { format } from 'date-fns'
-import { Loader2, MoreHorizontal, Pause, Pencil, Play, Plus, Repeat, SkipForward, Trash2 } from 'lucide-react'
+import { CalendarClock, Loader2, MoreHorizontal, Pause, Pencil, Play, Plus, Repeat, SkipForward, Trash2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { Card } from '@/components/ui/card'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { Input } from '@/components/ui/input'
@@ -143,7 +144,7 @@ function EnterAmountDialog({ run, template, onClose }: { run: RecurringRun | nul
     <Dialog open={Boolean(run)} onOpenChange={(o) => !o && !complete.isPending && onClose()}>
       <DialogContent className="sm:max-w-sm">
         <DialogHeader>
-          <DialogTitle>{template?.title}, {run && monthLabel(run.period_month)}</DialogTitle>
+          <DialogTitle>{template?.title} · {run && monthLabel(run.period_month)}</DialogTitle>
           <DialogDescription>{run?.note ?? 'Enter the amount on the bill. It’s split the usual way and due on the usual day.'}</DialogDescription>
         </DialogHeader>
         <Field label="Amount"><MoneyInput value={amount} autoFocus onChange={(e) => setAmount(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && valid && complete.mutateAsync({ p_run: run!.id, p_amount: amount }).then(onClose).catch(() => undefined)} /></Field>
@@ -168,16 +169,16 @@ export function BillsToEnter({ compact }: { compact?: boolean }) {
   const list = runs.data ?? []
   if (!list.length) return null
   return (
-    <Section title={`Bills to enter (${list.length})`} description={compact ? undefined : 'These repeat monthly but the amount changes. Add it when the bill arrives.'}>
-      <ul className="rows">
+    <Section title={`Bills to enter · ${list.length}`} description={compact ? undefined : 'These repeat monthly but the amount changes. Add it when the bill arrives.'}>
+      <ul className="divide-y rounded-xl border border-warning/30 bg-card">
         {list.map((r) => {
           const t = byId.get(r.recurring_bill_id)
           return (
             <li key={r.id} className="flex items-center gap-3 px-3 py-2.5 text-sm">
               {t && <ColorDot color={t.category_color} />}
               <div className="min-w-0 flex-1">
-                <p className="truncate font-medium">{t?.title ?? 'Repeating bill'}, {monthLabel(r.period_month)}</p>
-                <p className="truncate text-xs text-muted-foreground">{r.note ?? `Due on day ${t?.due_day ?? '—'}${t?.provider ? `, ${t.provider}` : ''}`}</p>
+                <p className="truncate font-medium">{t?.title ?? 'Repeating bill'} · {monthLabel(r.period_month)}</p>
+                <p className="truncate text-xs text-muted-foreground">{r.note ?? `Due on the ${t?.due_day ?? '—'}${t?.provider ? ` · ${t.provider}` : ''}`}</p>
               </div>
               {!compact && <Button size="sm" variant="ghost" disabled={!online} onClick={() => setSkipping(r)}><SkipForward /> Skip</Button>}
               <Button size="sm" disabled={!online} onClick={() => setEntering(r)}>Enter amount</Button>
@@ -191,16 +192,16 @@ export function BillsToEnter({ compact }: { compact?: boolean }) {
   )
 }
 
-function TemplateRow({ t, onEdit }: { t: RecurringBill; onEdit: () => void }) {
+function TemplateCard({ t, onEdit }: { t: RecurringBill; onEdit: () => void }) {
   const { memberName, isOwner } = useHousehold()
   const { session } = useAuth()
   const online = useOnline()
   const [deleting, setDeleting] = useState(false)
   const toggle = useFinanceRpc<Record<string, unknown>>('set_recurring_active', (_r, v) => (v.p_active ? 'Resumed' : 'Paused'))
   const remove = useFinanceRpc<Record<string, unknown>>('delete_recurring_bill', 'Repeating bill deleted. Bills already added are kept.')
-  const splitText = t.split_method === 'equal' ? `Split equally between ${t.members.length}` : t.split_method === 'percentage' ? t.members.map((m, i) => `${memberName(m)} ${((t.split_values?.[i] ?? 0) / 100).toFixed(0)}%`).join(', ') : 'Custom amounts'
+  const splitText = t.split_method === 'equal' ? `Split equally · ${t.members.length} people` : t.split_method === 'percentage' ? t.members.map((m, i) => `${memberName(m)} ${((t.split_values?.[i] ?? 0) / 100).toFixed(0)}%`).join(' · ') : 'Custom amounts'
   return (
-    <li className={t.is_active ? 'px-3 py-4' : 'px-3 py-4 opacity-65'}>
+    <Card className={t.is_active ? 'gap-3 p-4' : 'gap-3 p-4 opacity-65'}>
       <div className="flex items-start gap-3">
         <span className="mt-1"><ColorDot color={t.category_color} /></span>
         <div className="min-w-0 flex-1">
@@ -209,7 +210,7 @@ function TemplateRow({ t, onEdit }: { t: RecurringBill; onEdit: () => void }) {
             {!t.is_active && <StatusBadge status="paused" label="Paused" tone="gray" />}
             {t.awaiting_count > 0 && <StatusBadge status="awaiting" label={`${t.awaiting_count} to enter`} tone="amber" />}
           </div>
-          <p className="text-xs text-muted-foreground">{[t.category_name, t.provider].filter(Boolean).join(', ')}</p>
+          <p className="text-xs text-muted-foreground">{[t.category_name, t.provider].filter(Boolean).join(' · ')}</p>
         </div>
         <div className="text-right">
           {t.amount !== null ? <Money value={t.amount} className="font-semibold" /> : <span className="text-sm font-medium text-muted-foreground">Varies</span>}
@@ -224,13 +225,13 @@ function TemplateRow({ t, onEdit }: { t: RecurringBill; onEdit: () => void }) {
           </DropdownMenuContent>
         </DropdownMenu>
       </div>
-      <div className="mt-2 flex flex-wrap gap-x-5 gap-y-1 pl-5.5 text-xs text-muted-foreground">
-        <span>Due on day {t.due_day}</span>
+      <div className="flex flex-wrap gap-x-4 gap-y-1 border-t pt-3 text-xs text-muted-foreground">
+        <span className="flex items-center gap-1"><CalendarClock className="size-3.5" /> Due on the {t.due_day}</span>
         <span>{splitText}</span>
         {t.is_active && <span>Next: {monthLabel(t.next_month)}</span>}
       </div>
       <ConfirmDialog open={deleting} onOpenChange={setDeleting} title={`Delete “${t.title}”?`} description="It stops repeating. Bills it already added stay as they are." confirmLabel="Delete" destructive onConfirm={() => remove.mutateAsync({ p_template: t.id })} />
-    </li>
+    </Card>
   )
 }
 
@@ -240,13 +241,13 @@ export function RepeatingBills() {
   const online = useOnline()
   const [form, setForm] = useState<{ open: boolean; template?: RecurringBill }>({ open: false })
   return (
-    <div className="space-y-9 pt-3">
+    <div className="space-y-6">
       <BillsToEnter />
       <Section title="Repeating bills" actions={<Button size="sm" onClick={() => setForm({ open: true })} disabled={!online}><Plus /> Repeat a bill</Button>}>
         {templates.isLoading ? <LoadingState rows={2} /> : !templates.data?.length ? (
-          <EmptyState icon={Repeat} className="border-t-0" title="Nothing repeating yet" description="Set up TNB, water, internet or sewerage once, and HomeBase adds each month’s bill for you." action={<Button onClick={() => setForm({ open: true })} disabled={!online}><Plus /> Repeat a bill</Button>} />
+          <EmptyState icon={Repeat} title="Nothing repeating yet" description="Set up TNB, water, internet or sewerage once, and HomeBase adds each month’s bill for you." action={<Button onClick={() => setForm({ open: true })} disabled={!online}><Plus /> Repeat a bill</Button>} />
         ) : (
-          <ul className="rows">{templates.data.map((t) => <TemplateRow key={t.id} t={t} onEdit={() => setForm({ open: true, template: t })} />)}</ul>
+          <div className="grid gap-3 md:grid-cols-2">{templates.data.map((t) => <TemplateCard key={t.id} t={t} onEdit={() => setForm({ open: true, template: t })} />)}</div>
         )}
       </Section>
       <RecurringBillForm open={form.open} onOpenChange={(o) => setForm((f) => ({ ...f, open: o }))} template={form.template} />

@@ -3,6 +3,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { CheckCheck, Megaphone, MessageSquare, Pin, Plus } from 'lucide-react'
 import { useQueryClient } from '@tanstack/react-query'
 import { Button } from '@/components/ui/button'
+import { Card } from '@/components/ui/card'
 import { PageHeader, Section } from '@/components/common/PageHeader'
 import { MemberAvatar, StatusBadge } from '@/components/common/display'
 import { EmptyState, ErrorState, LoadingState } from '@/components/common/states'
@@ -10,6 +11,7 @@ import { useHousehold } from '@/hooks/useHousehold'
 import { rpc } from '@/hooks/useData'
 import { useOnline } from '@/hooks/useOnline'
 import { formatDateTime, formatRelative } from '@/lib/dates'
+import { cn } from '@/lib/utils'
 import type { Announcement, AnnouncementRead } from '@/lib/types'
 import { useAnnouncementReads, useAnnouncements } from '@/features/house/api'
 import { NoticeForm } from './NoticeForm'
@@ -21,7 +23,7 @@ export function SeenBy({ notice, reads }: { notice: Announcement; reads: Announc
   return (
     <span className="flex items-center gap-1.5 text-xs text-muted-foreground" title={seen.map((r) => memberName(r.member_id)).join(', ')}>
       <span className="flex -space-x-1.5">
-        {seen.slice(0, 4).map((r) => <MemberAvatar key={r.member_id} name={memberName(r.member_id)} color={member(r.member_id)?.color} size="sm" className="ring-2 ring-background" />)}
+        {seen.slice(0, 4).map((r) => <MemberAvatar key={r.member_id} name={memberName(r.member_id)} color={member(r.member_id)?.color} size="sm" className="ring-2 ring-card" />)}
       </span>
       {all ? 'Seen by everyone' : `Seen by ${seen.length} of ${members.length}`}
     </span>
@@ -48,26 +50,29 @@ export function useMarkRead(ids: string[]) {
   }, [key, householdId, qc])
 }
 
-function NoticeEntry({ n, reads, wasUnread }: { n: Announcement; reads: AnnouncementRead[]; wasUnread: boolean }) {
+function NoticeCard({ n, reads, wasUnread }: { n: Announcement; reads: AnnouncementRead[]; wasUnread: boolean }) {
   const { memberName, member } = useHousehold()
   return (
-    <article className="flex gap-4 py-6">
-      <MemberAvatar name={memberName(n.author_member_id)} color={member(n.author_member_id)?.color} className="mt-0.5 max-sm:hidden" />
-      <div className="min-w-0 flex-1">
-        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-          <h3 className="title text-lg leading-snug"><Link to={`/notices/${n.id}`} className="hover:underline">{n.title}</Link></h3>
-          {wasUnread && <StatusBadge status="new" label="New" tone="teal" />}
-          {n.is_important && <StatusBadge status="important" label="Important" tone="amber" />}
-          {n.pinned_at && <Pin className="size-3.5 text-muted-foreground" aria-label="Pinned" />}
+    <Card className={cn('gap-3 p-4 transition-colors hover:border-primary/40', n.is_important && 'border-warning/40 bg-warning/[0.03]', wasUnread && 'ring-1 ring-primary/30')}>
+      <div className="flex items-center gap-2.5">
+        <MemberAvatar name={memberName(n.author_member_id)} color={member(n.author_member_id)?.color} />
+        <div className="min-w-0 flex-1">
+          <p className="text-sm font-medium">{memberName(n.author_member_id)}</p>
+          <p className="text-xs text-muted-foreground" title={formatDateTime(n.created_at)}>{formatRelative(n.created_at)}{n.edited_at && ' · edited'}</p>
         </div>
-        <p className="mt-0.5 text-xs text-muted-foreground" title={formatDateTime(n.created_at)}>{memberName(n.author_member_id)}, {formatRelative(n.created_at)}{n.edited_at && ', edited'}</p>
-        <p className="mt-2.5 line-clamp-5 max-w-[68ch] whitespace-pre-wrap text-[0.9375rem] leading-relaxed">{n.body}</p>
-        <div className="mt-3.5 flex flex-wrap items-center gap-x-5 gap-y-2">
-          <SeenBy notice={n} reads={reads} />
-          <Link to={`/notices/${n.id}`} className="flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground"><MessageSquare className="size-3.5" /> {n.comment_count ? `${n.comment_count} comment${n.comment_count === 1 ? '' : 's'}` : 'Comment'}</Link>
-        </div>
+        {wasUnread && <span className="flex items-center gap-1 text-xs font-medium text-primary"><span className="size-2 rounded-full bg-primary" /> New</span>}
+        {n.is_important && <StatusBadge status="important" label="Important" tone="amber" />}
+        {n.pinned_at && <Pin className="size-4 text-primary" aria-label="Pinned" />}
       </div>
-    </article>
+      <Link to={`/notices/${n.id}`} className="block space-y-1">
+        <h3 className="font-semibold">{n.title}</h3>
+        <p className="line-clamp-4 whitespace-pre-wrap text-sm text-muted-foreground">{n.body}</p>
+      </Link>
+      <div className="flex items-center justify-between gap-2 border-t pt-3">
+        <SeenBy notice={n} reads={reads} />
+        <Link to={`/notices/${n.id}`} className="flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"><MessageSquare className="size-3.5" /> {n.comment_count || 'Comment'}</Link>
+      </div>
+    </Card>
   )
 }
 
@@ -94,7 +99,7 @@ export default function NoticesPage() {
 
   const pinned = data.filter((a) => a.pinned_at).sort((a, b) => b.pinned_at!.localeCompare(a.pinned_at!))
   const rest = data.filter((a) => !a.pinned_at)
-  const entry = (n: Announcement) => <NoticeEntry key={n.id} n={n} reads={reads.data ?? []} wasUnread={Boolean(arrivedUnread?.has(n.id))} />
+  const card = (n: Announcement) => <NoticeCard key={n.id} n={n} reads={reads.data ?? []} wasUnread={Boolean(arrivedUnread?.has(n.id))} />
 
   return (
     <>
@@ -115,9 +120,9 @@ export default function NoticesPage() {
       ) : data.length === 0 ? (
         <EmptyState icon={Megaphone} title="Nothing on the board yet" description="Post house rules, the Wi-Fi password, a water-cut warning… and pin the ones that stay relevant." action={<Button onClick={() => setOpen(true)} disabled={!online}><Plus /> Post notice</Button>} />
       ) : (
-        <div className="max-w-3xl space-y-8">
-          {pinned.length > 0 && <Section title="Pinned"><div className="divide-y">{pinned.map(entry)}</div></Section>}
-          {rest.length > 0 && <Section title={pinned.length ? 'Latest' : 'All notices'}><div className="divide-y">{rest.map(entry)}</div></Section>}
+        <div className="space-y-6">
+          {pinned.length > 0 && <Section title="Pinned"><div className="grid gap-4 lg:grid-cols-2">{pinned.map(card)}</div></Section>}
+          {rest.length > 0 && <Section title={pinned.length ? 'Latest' : 'All notices'}><div className="grid gap-4 lg:grid-cols-2">{rest.map(card)}</div></Section>}
         </div>
       )}
       <NoticeForm open={open} onOpenChange={setOpen} onSaved={(id) => navigate(`/notices/${id}`)} />

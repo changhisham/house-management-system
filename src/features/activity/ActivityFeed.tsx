@@ -6,7 +6,7 @@ import { PageHeader } from '@/components/common/PageHeader'
 import { EmptyState, LoadingState } from '@/components/common/states'
 import { useHousehold } from '@/hooks/useHousehold'
 import { useRows } from '@/hooks/useData'
-import { formatDate, formatDateTime, formatRelative, toISODate } from '@/lib/dates'
+import { formatDateTime, formatRelative } from '@/lib/dates'
 import { formatMoney, toCents } from '@/lib/money'
 import { supabase } from '@/lib/supabase'
 import type { ActivityLog } from '@/lib/types'
@@ -62,7 +62,7 @@ export function useDescribe() {
         if (voided) return { actor, icon: Ban, text: `reversed a ${rm(a.amount)} repayment`, to: '/balances', tone: 'text-muted-foreground' }
         return null
       case 'financial_adjustments':
-        if (l.action === 'insert') return { actor, icon: Scale, text: `adjusted: ${memberName(a.debtor_member_id as string)} owes ${memberName(a.creditor_member_id as string)} ${rm(a.amount)} (“${a.reason}”)`, to: '/balances' }
+        if (l.action === 'insert') return { actor, icon: Scale, text: `adjusted: ${memberName(a.debtor_member_id as string)} owes ${memberName(a.creditor_member_id as string)} ${rm(a.amount)} — “${a.reason}”`, to: '/balances' }
         if (voided) return { actor, icon: Ban, text: `reversed an adjustment of ${rm(a.amount)}`, to: '/balances', tone: 'text-muted-foreground' }
         return null
       case 'household_members':
@@ -92,7 +92,7 @@ export function useDescribe() {
         if (l.action === 'insert') return a.rotation_id ? null : { actor, icon: ClipboardCheck, text: `added chore “${a.title}”${a.assigned_member_id ? ` for ${memberName(a.assigned_member_id as string)}` : ''}`, to }
         if (l.action === 'delete') return { actor, icon: Trash2, text: `deleted chore “${b.title}”`, tone: 'text-muted-foreground' }
         if (l.action === 'status:done') return { actor: '', icon: CheckCircle2, text: `${memberName(a.completed_by_member_id as string)} finished “${a.title}”`, to, tone: 'text-success' }
-        if (l.action === 'status:skipped') return { actor, icon: SkipForward, text: `skipped “${a.title}”${a.status_note ? `: ${a.status_note}` : ''}`, to, tone: 'text-muted-foreground' }
+        if (l.action === 'status:skipped') return { actor, icon: SkipForward, text: `skipped “${a.title}”${a.status_note ? ` — ${a.status_note}` : ''}`, to, tone: 'text-muted-foreground' }
         if (l.action === 'status:cancelled') return { actor, icon: Ban, text: `cancelled “${a.title}”`, to, tone: 'text-muted-foreground' }
         if (l.action === 'status:todo' && b.status !== 'in_progress') return { actor, icon: ClipboardCheck, text: `reopened “${a.title}”`, to }
         if (l.action === 'update' && b.assigned_member_id !== a.assigned_member_id && b.assigned_member_id !== undefined)
@@ -158,7 +158,7 @@ export function useDescribe() {
         const to = `/inventory/${l.entity_id}`
         if (l.action === 'insert') return { actor, icon: Package, text: `added “${a.name}” to the inventory`, to }
         if (l.action === 'delete') return { actor, icon: Trash2, text: `deleted “${b.name}” from the inventory`, tone: 'text-muted-foreground' }
-        if (l.action === 'status:disposed') return { actor, icon: Package, text: `marked “${a.name}” as gone${a.disposal_note ? `: ${a.disposal_note}` : ''}`, to, tone: 'text-muted-foreground' }
+        if (l.action === 'status:disposed') return { actor, icon: Package, text: `marked “${a.name}” as gone${a.disposal_note ? ` — ${a.disposal_note}` : ''}`, to, tone: 'text-muted-foreground' }
         if (l.action === 'status:in_use') return { actor, icon: Package, text: `put “${a.name}” back in the inventory`, to }
         if (b.condition !== a.condition) return { actor, icon: Package, text: `marked “${a.name}” as ${a.condition}`, to }
         return null
@@ -171,7 +171,7 @@ export function useDescribe() {
         if (l.action === 'status:resolved') return { actor, icon: CheckCircle2, text: `marked “${a.title}” fixed${a.actual_cost !== null ? ` (${rm(a.actual_cost)})` : ''}`, to, tone: 'text-success' }
         if (l.action === 'status:cancelled') return { actor, icon: Ban, text: `cancelled the repair “${a.title}”`, to, tone: 'text-muted-foreground' }
         if (l.action === 'status:scheduled') return { actor, icon: CalendarDays, text: `booked a visit for “${a.title}”`, to }
-        if (l.action.startsWith('status:')) return { actor, icon: Wrench, text: `updated “${a.title}”: ${String(l.action.slice(7)).replace('_', ' ')}${a.status_note ? `: ${a.status_note}` : ''}`, to }
+        if (l.action.startsWith('status:')) return { actor, icon: Wrench, text: `updated “${a.title}”: ${String(l.action.slice(7)).replace('_', ' ')}${a.status_note ? ` — ${a.status_note}` : ''}`, to }
         if (a.expense_id && a.expense_id !== b.expense_id) return { actor, icon: HandCoinsIcon, text: `shared the repair cost for “${a.title}” (${rm(a.actual_cost)})`, to }
         return null
       }
@@ -187,22 +187,24 @@ export function ActivityList({ logs, isLoading, compact }: { logs: ActivityLog[]
   const items = (logs ?? []).map((l) => ({ l, d: describe(l) })).filter((x) => x.d)
   if (!items.length) return <EmptyState icon={Activity} title="No activity yet" description="Bills, expenses, rent, repayments, chores and events will show up here." className="py-8" />
   return (
-    <ol className="-mx-3">
-      {items.slice(0, compact ? 6 : undefined).map(({ l, d }) => {
+    <ol className="space-y-0.5">
+      {items.slice(0, compact ? 8 : undefined).map(({ l, d }) => {
         const Icon = d!.icon
         const body = (
           <>
-            <Icon className={cn('mt-0.5 size-4 shrink-0 text-muted-foreground', d!.tone)} aria-hidden="true" />
+            <span className={cn('mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-full bg-muted', d!.tone)}>
+              <Icon className="size-3.5" />
+            </span>
             <span className="min-w-0 flex-1 text-sm">
               {d!.actor && <span className="font-medium">{d!.actor} </span>}
-              <span className={d!.tone === 'text-muted-foreground' ? d!.tone : undefined}>{d!.text}</span>
+              <span className={d!.tone}>{d!.text}</span>
               <span className="block text-xs text-muted-foreground" title={formatDateTime(l.created_at)}>{formatRelative(l.created_at)}</span>
             </span>
           </>
         )
         return (
           <li key={l.id}>
-            {d!.to ? <Link to={d!.to} className="flex gap-3 rounded-lg px-3 py-2 hover:bg-muted">{body}</Link> : <div className="flex gap-3 px-3 py-2">{body}</div>}
+            {d!.to ? <Link to={d!.to} className="flex gap-3 rounded-lg px-2 py-2 hover:bg-muted/50">{body}</Link> : <div className="flex gap-3 px-2 py-2">{body}</div>}
           </li>
         )
       })}
@@ -215,12 +217,12 @@ export default function ActivityPage() {
   const describe = useDescribe()
   const rows = (logs.data ?? []).map((l) => ({ l, d: describe(l) })).filter((x) => x.d)
   const columns: Column<(typeof rows)[number]>[] = [
-    { key: 'when', header: 'Time', value: (r) => r.l.created_at, className: 'w-24', cell: (r) => <span className="tabular whitespace-nowrap text-muted-foreground" title={formatDateTime(r.l.created_at)}>{new Date(r.l.created_at).toLocaleTimeString('en-MY', { hour: 'numeric', minute: '2-digit' })}</span> },
-    { key: 'what', header: 'What happened', primary: true, className: 'max-w-none whitespace-normal font-normal', value: (r) => `${r.d!.actor} ${r.d!.text}`, cell: (r) => (r.d!.to ? <Link to={r.d!.to} className="hover:underline">{r.d!.actor && <strong>{r.d!.actor} </strong>}{r.d!.text}</Link> : <span>{r.d!.actor && <strong>{r.d!.actor} </strong>}{r.d!.text}</span>) },
+    { key: 'when', header: 'When', value: (r) => r.l.created_at, cell: (r) => <span className="whitespace-nowrap text-muted-foreground">{formatDateTime(r.l.created_at)}</span> },
+    { key: 'what', header: 'What happened', primary: true, value: (r) => `${r.d!.actor} ${r.d!.text}`, cell: (r) => (r.d!.to ? <Link to={r.d!.to} className="hover:underline">{r.d!.actor && <strong>{r.d!.actor} </strong>}{r.d!.text}</Link> : <span>{r.d!.actor && <strong>{r.d!.actor} </strong>}{r.d!.text}</span>) },
   ]
   return (
     <>
-      <PageHeader title="Activity" description="Who changed what, and when. Money history is never deleted." />
+      <PageHeader title="Activity" description="Every change to shared records — who did what and when. Financial history is never deleted." />
       <DataTable
         data={rows}
         isLoading={logs.isLoading}
@@ -230,8 +232,7 @@ export default function ActivityPage() {
         rowKey={(r) => r.l.id}
         pageSize={25}
         initialSort={{ key: 'when', dir: 'desc' }}
-        groupBy={{ label: (r) => formatDate(toISODate(new Date(r.l.created_at)), 'EEEE d MMMM') }}
-        searchPlaceholder="Search activity"
+        searchPlaceholder="Search activity…"
         filters={[{
           key: 'type', label: 'Types',
           options: [

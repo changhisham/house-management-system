@@ -4,8 +4,8 @@ import { addMonths, format } from 'date-fns'
 import { CalendarDays, CalendarPlus, Check, ChevronLeft, ChevronRight, Download, List, Plus } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
+import { Card } from '@/components/ui/card'
 import { PageHeader } from '@/components/common/PageHeader'
-import { FilterChip, Segmented } from '@/components/common/Toggles'
 import { EmptyState, ErrorState, LoadingState } from '@/components/common/states'
 import { useHousehold } from '@/hooks/useHousehold'
 import { useOnline } from '@/hooks/useOnline'
@@ -26,14 +26,14 @@ function ItemRow({ item }: { item: CalItem }) {
     <>
       <span className="mt-1 size-2.5 shrink-0 rounded-full" style={{ backgroundColor: item.color, opacity: item.kind === 'turn' ? 0.55 : 1 }} aria-hidden="true" />
       <span className="min-w-0 flex-1">
-        <span className={cn('block truncate text-sm font-medium', item.done && 'text-muted-foreground line-through decoration-muted-foreground/50', item.kind === 'turn' && 'text-muted-foreground')}>{item.title}</span>
-        <span className="block truncate text-xs text-muted-foreground">{[item.time, item.subtitle].filter(Boolean).join(', ')}</span>
+        <span className={cn('block truncate text-sm font-medium', item.done && 'text-muted-foreground line-through decoration-muted-foreground/50', item.kind === 'turn' && 'italic')}>{item.title}</span>
+        <span className="block truncate text-xs text-muted-foreground">{[item.time, item.subtitle].filter(Boolean).join(' · ')}</span>
       </span>
-      <span className="shrink-0 text-xs text-muted-foreground">{KIND_META[item.kind].label.replace(/s$/, '').replace('Planned turn', 'Turn')}</span>
+      <span className="shrink-0 text-[10px] font-medium uppercase tracking-wide text-muted-foreground">{KIND_META[item.kind].label.replace(/s$/, '').replace('Planned turn', 'Turn')}</span>
       {item.done && <Check className="size-3.5 shrink-0 text-success" aria-label="Done" />}
     </>
   )
-  return item.to ? <Link to={item.to} className="flex items-start gap-2.5 rounded-lg px-3 py-2.5 hover:bg-muted">{body}</Link> : <div className="flex items-start gap-2.5 px-3 py-2.5">{body}</div>
+  return item.to ? <Link to={item.to} className="flex items-start gap-2.5 rounded-lg px-2 py-2 hover:bg-muted/50">{body}</Link> : <div className="flex items-start gap-2.5 px-2 py-2">{body}</div>
 }
 
 /** Export upcoming items so phone calendars can remind people even when the app is closed. */
@@ -71,7 +71,7 @@ function useExport() {
     }
     for (const p of rent.data ?? []) {
       if (p.status === 'void' || p.status === 'settled' || p.due_date < today || p.due_date > horizon) continue
-      items.push({ uid: `rent-${p.id}`, title: `Rent due, ${monthLabel(p.period_month)}`, description: `${memberName(p.collector_member_id)} pays the landlord`, allDay: true, start: p.due_date, alarmMinutesBefore: billRemind * 1440 - 540 })
+      items.push({ uid: `rent-${p.id}`, title: `Rent due · ${monthLabel(p.period_month)}`, description: `${memberName(p.collector_member_id)} pays the landlord`, allDay: true, start: p.due_date, alarmMinutesBefore: billRemind * 1440 - 540 })
     }
     for (const i of issues.data ?? []) {
       if (!i.scheduled_for || !isIssueOpen(i) || i.scheduled_for.slice(0, 10) < today) continue
@@ -162,19 +162,27 @@ export default function CalendarPage() {
         {view === 'month' && (
           <div className="flex items-center gap-1">
             <Button size="icon" variant="outline" className="size-8" onClick={() => goMonth(-1)} aria-label="Previous month"><ChevronLeft /></Button>
-            <h2 className="title w-44 text-center text-lg">{format(parseDate(month)!, 'MMMM yyyy')}</h2>
+            <h2 className="w-36 text-center text-sm font-semibold">{format(parseDate(month)!, 'MMMM yyyy')}</h2>
             <Button size="icon" variant="outline" className="size-8" onClick={() => goMonth(1)} aria-label="Next month"><ChevronRight /></Button>
             <Button size="sm" variant="ghost" onClick={() => set({ m: null, d: null })}>Today</Button>
           </div>
         )}
-        <Segmented label="View" value={view} onChange={(v) => set({ view: v === 'month' ? null : v })} options={[{ value: 'month', label: <><CalendarDays /> Month</> }, { value: 'agenda', label: <><List /> Upcoming</> }]} />
+        <div className="inline-flex rounded-lg border bg-card p-0.5 text-sm" role="group" aria-label="View">
+          {(['month', 'agenda'] as const).map((v) => (
+            <button key={v} type="button" aria-pressed={view === v} onClick={() => set({ view: v === 'month' ? null : v })} className={cn('flex items-center gap-1.5 rounded-md px-2.5 py-1 font-medium text-muted-foreground', view === v && 'bg-muted text-foreground')}>
+              {v === 'month' ? <CalendarDays className="size-3.5" /> : <List className="size-3.5" />} {v === 'month' ? 'Month' : 'Upcoming'}
+            </button>
+          ))}
+        </div>
         <div className="flex flex-wrap gap-1.5 sm:ml-auto">
           {KINDS.map((k) => (
-            <FilterChip key={k} on={kinds.has(k)} onClick={() => toggleKind(k)}>
-              <span className="size-2 rounded-full" style={{ backgroundColor: KIND_META[k].color, opacity: kinds.has(k) ? 1 : 0.4 }} /> {KIND_META[k].label}
-            </FilterChip>
+            <button key={k} type="button" aria-pressed={kinds.has(k)} onClick={() => toggleKind(k)} className={cn('flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium', kinds.has(k) ? 'bg-card' : 'text-muted-foreground opacity-60')}>
+              <span className="size-2 rounded-full" style={{ backgroundColor: KIND_META[k].color }} /> {KIND_META[k].label}
+            </button>
           ))}
-          <FilterChip on={mineOnly} onClick={() => setMineOnly((v) => !v)}>Only my chores</FilterChip>
+          <button type="button" aria-pressed={mineOnly} onClick={() => setMineOnly((v) => !v)} className={cn('rounded-full border px-2.5 py-1 text-xs font-medium', mineOnly ? 'border-primary/50 bg-primary/10 text-primary' : 'text-muted-foreground')}>
+            Only my chores
+          </button>
         </div>
       </div>
 
@@ -186,19 +194,19 @@ export default function CalendarPage() {
         ) : visible.length === 0 ? (
           <EmptyState icon={CalendarDays} title="Nothing in the next 60 days" description="Add a house event, or set up rotations, bills and rent to fill the calendar." />
         ) : (
-          <div className="max-w-3xl space-y-7">
+          <div className="space-y-4">
             {[...byDay.entries()].map(([day, items]) => (
               <section key={day}>
-                <h3 className={cn('border-b pb-2 text-[0.9375rem] font-semibold', day === today && 'text-primary')}>{day === today ? 'Today, ' : day === addDaysISO(today, 1) ? 'Tomorrow, ' : ''}{formatDate(day, 'EEEE d MMMM')}</h3>
-                <div className="-mx-3 pt-1">{items.map((i) => <ItemRow key={i.key} item={i} />)}</div>
+                <h3 className={cn('mb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground', day === today && 'text-primary')}>{day === today ? 'Today · ' : day === addDaysISO(today, 1) ? 'Tomorrow · ' : ''}{formatDate(day, 'EEEE d MMMM')}</h3>
+                <Card className="gap-0 p-1">{items.map((i) => <ItemRow key={i.key} item={i} />)}</Card>
               </section>
             ))}
           </div>
         )
       ) : (
-        <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_18rem]">
-          <div className="self-start overflow-hidden rounded-xl border">
-            <div className="grid grid-cols-7 border-b text-center text-xs text-muted-foreground">
+        <div className="grid gap-5 lg:grid-cols-[1fr_320px]">
+          <Card className="gap-0 overflow-hidden p-0">
+            <div className="grid grid-cols-7 border-b bg-muted/40 text-center text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
               {weekdays.map((d) => <div key={d} className="py-2">{d}</div>)}
             </div>
             <div className="grid grid-cols-7" role="grid" aria-label={format(parseDate(month)!, 'MMMM yyyy')}>
@@ -214,12 +222,12 @@ export default function CalendarPage() {
                     aria-label={`${formatDate(day, 'EEEE d MMMM')}: ${items.length} item${items.length === 1 ? '' : 's'}`}
                     onClick={() => set({ d: day, m: day.slice(0, 7) === month.slice(0, 7) ? params.get('m') : day.slice(0, 7) })}
                     onDoubleClick={() => { if (!online) return; set({ d: day }); setNewEvent(true) }}
-                    className={cn('flex min-h-16 flex-col items-stretch gap-0.5 border-b border-r p-1 text-left transition-colors outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:min-h-26 [&:nth-child(7n)]:border-r-0', !inMonth && 'bg-muted/50 text-muted-foreground', day === selected && 'bg-accent ring-2 ring-inset ring-primary')}
+                    className={cn('flex min-h-16 flex-col items-stretch gap-0.5 border-b border-r p-1 text-left transition-colors hover:bg-muted/40 sm:min-h-24 [&:nth-child(7n)]:border-r-0', !inMonth && 'bg-muted/20 text-muted-foreground/60', day === selected && 'bg-primary/8 ring-1 ring-inset ring-primary/40')}
                   >
                     <span className={cn('flex size-6 items-center justify-center self-end rounded-full text-xs tabular sm:self-start', day === today && 'bg-primary font-semibold text-primary-foreground')}>{Number(day.slice(8))}</span>
                     <span className="hidden flex-col gap-0.5 sm:flex">
                       {items.slice(0, 3).map((i) => (
-                        <span key={i.key} className={cn('flex items-center gap-1 truncate rounded px-1 text-[11px] leading-5', i.done && 'line-through opacity-60', i.kind === 'turn' && 'opacity-70')} style={{ backgroundColor: `color-mix(in oklch, ${i.color} 14%, transparent)` }}>
+                        <span key={i.key} className={cn('flex items-center gap-1 truncate rounded px-1 text-[11px] leading-5', i.done && 'line-through opacity-60', i.kind === 'turn' && 'italic opacity-75')} style={{ backgroundColor: `color-mix(in oklch, ${i.color} 14%, transparent)` }}>
                           <span className="size-1.5 shrink-0 rounded-full" style={{ backgroundColor: i.color }} />
                           <span className="min-w-0">
                             <span className="block truncate">{i.title}</span>
@@ -236,15 +244,15 @@ export default function CalendarPage() {
                 )
               })}
             </div>
-          </div>
+          </Card>
           <div className="space-y-3">
-            <div className="flex items-center justify-between border-b pb-2">
-              <h3 className="text-[0.9375rem] font-semibold">{selected === today ? 'Today' : formatDate(selected, 'EEEE d MMMM')}</h3>
+            <div className="flex items-center justify-between">
+              <h3 className="text-sm font-semibold">{selected === today ? 'Today' : formatDate(selected, 'EEEE d MMMM')}</h3>
               <Button size="sm" variant="ghost" onClick={() => setNewEvent(true)} disabled={!online}><CalendarPlus /> Add</Button>
             </div>
-            <div className="-mx-3">
-              {cal.isLoading ? <LoadingState rows={3} /> : dayItems.length === 0 ? <p className="px-3 py-3 text-sm text-muted-foreground">Nothing on this day.</p> : dayItems.map((i) => <ItemRow key={i.key} item={i} />)}
-            </div>
+            <Card className="gap-0 p-1">
+              {cal.isLoading ? <LoadingState rows={3} /> : dayItems.length === 0 ? <p className="px-3 py-6 text-center text-sm text-muted-foreground">Nothing on this day.</p> : dayItems.map((i) => <ItemRow key={i.key} item={i} />)}
+            </Card>
             <p className="text-xs text-muted-foreground">Planned turns are previews of future rotation turns. They become real chores a few days before they’re due.</p>
           </div>
         </div>

@@ -1,12 +1,12 @@
 import { useMemo, useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
-import { Megaphone, Pin, Receipt, ShoppingBag } from 'lucide-react'
+import { Link } from 'react-router-dom'
+import { ArrowRight, BellRing, CalendarDays, CheckCircle2, ClipboardCheck, HandCoins, Home, Megaphone, Pin, Receipt, ShoppingBag, TrendingUp, UserPlus, Wallet } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { Card } from '@/components/ui/card'
 import { ChartCard, MoneyBarChart, SERIES_COLORS } from '@/components/charts/charts'
-import { Section, SectionLink, SideLayout } from '@/components/common/PageHeader'
-import { BalanceLine } from '@/components/common/BalanceLine'
-import { ColorDot, Money, StatusBadge } from '@/components/common/display'
-import { ErrorState, LoadingState } from '@/components/common/states'
+import { Section } from '@/components/common/PageHeader'
+import { ColorDot, Money, StatCard, StatusBadge } from '@/components/common/display'
+import { EmptyState, LoadingState } from '@/components/common/states'
 import { useAuth } from '@/hooks/useAuth'
 import { memberDisplayName, useHousehold } from '@/hooks/useHousehold'
 import { useRows } from '@/hooks/useData'
@@ -29,11 +29,6 @@ import { formatRelative } from '@/lib/dates'
 import { expandOccurrences } from '@/lib/recurrence'
 import { format } from 'date-fns'
 
-/** A quiet one-line answer for sections with nothing in them. */
-function Nothing({ children }: { children: React.ReactNode }) {
-  return <p className="py-3 text-sm text-muted-foreground">{children}</p>
-}
-
 function greeting() {
   const h = new Date().getHours()
   return h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening'
@@ -41,8 +36,7 @@ function greeting() {
 
 export default function DashboardPage() {
   const { profile } = useAuth()
-  const { me, members, memberName, settings, isOwner } = useHousehold()
-  const navigate = useNavigate()
+  const { me, members, household, memberName, settings, isOwner } = useHousehold()
   const online = useOnline()
   const key = useFinanceKey()
   const balances = useMemberBalances()
@@ -92,169 +86,203 @@ export default function DashboardPage() {
 
   const name = (me && memberDisplayName(me)) || profile?.full_name?.split(' ')[0] || ''
 
-  const unpaid = (bills.data ?? []).filter((b) => b.status === 'unpaid')
-  const unpaidCents = unpaid.reduce((a, b) => a + toCents(b.amount), 0)
-  const people = members.map((m) => ({ id: m.id, name: memberDisplayName(m), color: m.color, cents: toCents(balances.data?.find((b) => b.member_id === m.id)?.net ?? 0), isMe: m.id === me?.id }))
-
   return (
     <>
-      <div className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+      <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <h1 className="title text-[1.875rem] leading-tight">{greeting()}{name ? `, ${name}` : ''}</h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            {new Date().toLocaleDateString('en-MY', { weekday: 'long', day: 'numeric', month: 'long' })}.{' '}
-            The house has spent <Money cents={monthSpend} className="font-medium text-foreground" /> so far this month.
-          </p>
+          <p className="text-sm text-muted-foreground">{household?.name}</p>
+          <h1 className="text-2xl font-semibold tracking-tight">{greeting()}{name ? `, ${name}` : ''}</h1>
         </div>
         <div className="flex gap-2">
-          <Button variant="outline" disabled={!online} onClick={() => navigate('/bills?new=1')}><Receipt /> Add bill</Button>
-          <Button disabled={!online} onClick={() => navigate('/expenses?new=1')}><ShoppingBag /> Add expense</Button>
+          <Button asChild variant="outline" disabled={!online}><Link to="/bills?new=1"><Receipt /> Bill</Link></Button>
+          <Button asChild disabled={!online}><Link to="/expenses?new=1"><ShoppingBag /> Expense</Link></Button>
         </div>
       </div>
 
       {isOwner && members.length < 2 && (
-        <div className="mb-8 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-accent px-5 py-4">
-          <div className="text-sm"><p className="font-medium">Invite your housemates</p><p className="text-muted-foreground">Splitting works once everyone has joined.</p></div>
-          <Button asChild size="sm"><Link to="/members">Invite housemates</Link></Button>
-        </div>
+        <Card className="mb-6 flex-row items-center gap-4 border-primary/30 bg-primary/5 p-4">
+          <UserPlus className="size-6 shrink-0 text-primary" />
+          <div className="flex-1 text-sm"><p className="font-medium">Invite your housemates</p><p className="text-muted-foreground">HomeBase works best once everyone has joined.</p></div>
+          <Button asChild size="sm"><Link to="/members">Invite</Link></Button>
+        </Card>
       )}
 
-      <SideLayout
-        aside={
-          <>
-            <Section title="Needs you">
-              {reminders.length === 0 ? (
-                <Nothing>Nothing is waiting on you.</Nothing>
-              ) : (
-                <>
-                  <div className="-mx-3"><ReminderList reminders={reminders} limit={5} /></div>
-                  {reminders.length > 5 && <p className="py-1.5 text-xs text-muted-foreground">{reminders.length - 5} more under the bell</p>}
-                </>
-              )}
-            </Section>
-            <Section title="Coming up" actions={<SectionLink to="/calendar">Calendar</SectionLink>}>
-              {events.isLoading ? (
-                <LoadingState rows={2} />
-              ) : comingUp.length === 0 ? (
-                <Nothing>No house events in the next two weeks. {online && <Link to="/calendar?new=1" className="font-medium text-primary hover:underline">Add one</Link>}</Nothing>
-              ) : (
-                <ul className="rows">
-                  {comingUp.map((o) => {
-                    const meta = EVENT_CATEGORIES[o.source.category] ?? EVENT_CATEGORIES.other
-                    return (
-                      <li key={o.key}>
-                        <Link to={`/calendar/events/${o.source.id}`} className="flex items-start gap-3 rounded-lg px-3 py-2.5 text-sm hover:bg-muted">
-                          <span className="w-9 shrink-0 text-center leading-none">
-                            <span className="title tabular block text-xl">{format(o.start, 'd')}</span>
-                            <span className="mt-0.5 block text-xs text-muted-foreground">{format(o.start, 'MMM')}</span>
-                          </span>
-                          <span className="min-w-0 flex-1">
-                            <span className="block font-medium">{o.source.title}</span>
-                            <span className="flex items-center gap-1.5 text-xs text-muted-foreground"><ColorDot color={meta.color} className="size-1.5" /> {format(o.start, 'EEEE')}, {eventTime(o.source, o.start, o.end)}</span>
-                          </span>
-                        </Link>
-                      </li>
-                    )
-                  })}
-                </ul>
-              )}
-            </Section>
-            {topNotices.length > 0 && (
-              <Section title="Notice board" actions={<SectionLink to="/notices">All notices</SectionLink>}>
-                <ul className="rows">
-                  {topNotices.map((n) => (
-                    <li key={n.id}>
-                      <Link to={`/notices/${n.id}`} className="block rounded-lg px-3 py-2.5 text-sm hover:bg-muted">
-                        <span className="flex items-start gap-1.5">
-                          <span className={n.read_by_me ? 'font-medium' : 'font-semibold'}>{n.title}</span>
-                          {n.pinned_at && <Pin className="mt-1 size-3 shrink-0 text-muted-foreground" aria-label="Pinned" />}
-                          {n.is_important && !n.read_by_me && <Megaphone className="mt-1 size-3 shrink-0 text-warning" aria-label="Important" />}
-                          {!n.read_by_me && <span className="mt-1.5 ml-auto size-2 shrink-0 rounded-full bg-primary" aria-label="Unread" />}
-                        </span>
-                        <span className="mt-0.5 block text-xs text-muted-foreground">{memberName(n.author_member_id)}, {formatRelative(n.created_at)}</span>
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
-              </Section>
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <Link to="/balances">
+          <StatCard
+            label="Your balance"
+            value={balances.isLoading ? '…' : myNet === 0 ? 'All square' : <Money cents={Math.abs(myNet)} className={myNet > 0 ? 'text-success' : 'text-warning'} />}
+            hint={myNet > 0 ? 'Housemates owe you' : myNet < 0 ? 'You owe housemates' : 'Nothing owed either way'}
+            icon={HandCoins}
+            tone={myNet < 0 ? 'amber' : 'green'}
+            className="h-full transition-colors hover:border-primary/40"
+          />
+        </Link>
+        <StatCard label="House spending this month" value={<Money cents={monthSpend} />} hint="Rent + bills + shared expenses" icon={TrendingUp} />
+        <Link to={currentRent ? `/rent/${currentRent.id}` : '/rent'}>
+          <StatCard
+            label="Rent"
+            value={currentRent ? RENT_STATUS_LABEL[currentRent.status] : 'Not set up'}
+            hint={currentRent ? `${monthLabel(currentRent.period_month)} · due ${formatDate(currentRent.due_date)}` : 'Set up this month’s rent'}
+            icon={Home}
+            tone={currentRent?.status === 'settled' ? 'green' : currentRent ? 'blue' : 'amber'}
+            className="h-full transition-colors hover:border-primary/40"
+          />
+        </Link>
+        <Link to="/bills">
+          <StatCard
+            label="Unpaid bills"
+            value={(bills.data ?? []).filter((b) => b.status === 'unpaid').length}
+            hint={<Money cents={(bills.data ?? []).filter((b) => b.status === 'unpaid').reduce((a, b) => a + toCents(b.amount), 0)} />}
+            icon={Receipt}
+            tone={upcoming.some((b) => b.due_date && daysUntil(b.due_date)! < 0) ? 'red' : 'teal'}
+            className="h-full transition-colors hover:border-primary/40"
+          />
+        </Link>
+      </div>
+
+      <div className="mt-6 grid gap-6 lg:grid-cols-3 *:min-w-0">
+        <div className="space-y-6 lg:col-span-2">
+          <Section title="What you owe" actions={iOwe.length > 0 && <Button size="sm" variant="ghost" asChild><Link to="/balances">All balances <ArrowRight /></Link></Button>}>
+            {mineOpen.isLoading ? (
+              <LoadingState rows={2} />
+            ) : iOwe.length === 0 ? (
+              <Card className="flex-row items-center gap-3 p-4 text-sm">
+                <CheckCircle2 className="size-5 text-success" /> You don’t owe anyone. {owedToMe.length > 0 && <span className="text-muted-foreground">Housemates owe you <Money cents={owedToMe.reduce((a, o) => a + toCents(o.outstanding), 0)} />.</span>}
+              </Card>
+            ) : (
+              <ul className="divide-y rounded-xl border bg-card">
+                {iOwe.slice(0, 5).map((o) => (
+                  <li key={o.id} className="flex items-center gap-3 px-3 py-2.5 text-sm">
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate font-medium">{o.description}</p>
+                      <p className="text-xs text-muted-foreground">to {memberName(o.creditor_member_id)} · due {formatDate(o.due_date)}</p>
+                    </div>
+                    <Money value={o.outstanding} className="font-semibold" />
+                    <Button size="sm" variant="outline" disabled={!online} onClick={() => setRepay({ from: o.debtor_member_id, to: o.creditor_member_id, amountCents: toCents(o.outstanding), obligationId: o.id })}>Pay</Button>
+                  </li>
+                ))}
+              </ul>
             )}
-            <Section title="Recent activity" actions={<SectionLink to="/activity">Full log</SectionLink>}>
-              <ActivityList logs={activity.data} isLoading={activity.isLoading} compact />
-            </Section>
-          </>
-        }
-      >
-        <section>
-          <div className="mb-5 flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
-            <div>
-              <h2 className="text-sm text-muted-foreground">Your balance</h2>
-              <p className="title text-2xl leading-tight">
-                {balances.isLoading ? 'Adding it up…' : balances.error ? 'Couldn’t load' : myNet === 0 ? 'You’re all square' : <>{myNet > 0 ? 'You’re owed ' : 'You owe '}<Money cents={Math.abs(myNet)} className={myNet > 0 ? 'text-success' : 'text-warning'} /></>}
-              </p>
-            </div>
-            <SectionLink to="/balances">Settle up</SectionLink>
-          </div>
-          {balances.error ? <ErrorState error={balances.error} onRetry={() => balances.refetch()} /> : balances.isLoading ? <LoadingState rows={3} /> : <BalanceLine people={people} onSelect={() => navigate('/balances')} />}
-        </section>
+          </Section>
 
-        <Section title="What you owe">
-          {mineOpen.isLoading ? (
-            <LoadingState rows={2} />
-          ) : iOwe.length === 0 ? (
-            <Nothing>You don’t owe anyone. {owedToMe.length > 0 && <>Housemates owe you <Money cents={owedToMe.reduce((a, o) => a + toCents(o.outstanding), 0)} className="font-medium text-foreground" />.</>}</Nothing>
-          ) : (
-            <ul className="rows">
-              {iOwe.slice(0, 5).map((o) => (
-                <li key={o.id} className="flex items-center gap-4 px-3 py-2.5 text-sm">
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate font-medium">{o.description}</p>
-                    <p className="text-xs text-muted-foreground">To {memberName(o.creditor_member_id)}{o.due_date ? `, due ${formatDate(o.due_date)}` : ''}</p>
-                  </div>
-                  <Money value={o.outstanding} className="font-semibold" />
-                  <Button size="sm" variant="outline" disabled={!online} onClick={() => setRepay({ from: o.debtor_member_id, to: o.creditor_member_id, amountCents: toCents(o.outstanding), obligationId: o.id })}>Pay</Button>
-                </li>
-              ))}
-              {iOwe.length > 5 && <li className="px-3 py-2.5"><SectionLink to="/balances">{iOwe.length - 5} more to pay</SectionLink></li>}
-            </ul>
-          )}
-        </Section>
+          <BillsToEnter compact />
 
-        <BillsToEnter compact />
-
-        <div className="grid gap-x-10 gap-y-9 sm:grid-cols-2 *:min-w-0">
-          <Section title="My chores" actions={<SectionLink to="/chores">All chores</SectionLink>}>
+          <Section title="My chores" actions={<Button size="sm" variant="ghost" asChild><Link to="/chores">All chores <ArrowRight /></Link></Button>}>
             {chores.isLoading ? (
               <LoadingState rows={2} />
             ) : myChores.length === 0 ? (
-              <Nothing>
-                Nothing on your list.{' '}
-                {(chores.data ?? []).some((c) => isOpen(c) && !c.assigned_member_id) && <Link to="/chores" className="font-medium text-primary hover:underline">Pick up an unassigned chore</Link>}
-              </Nothing>
+              <Card className="flex-row items-center gap-3 p-4 text-sm">
+                <ClipboardCheck className="size-5 text-success" /> Nothing on your list.{' '}
+                {(chores.data ?? []).some((c) => isOpen(c) && !c.assigned_member_id) && <Link to="/chores" className="text-primary hover:underline">Pick up an unassigned chore</Link>}
+              </Card>
             ) : (
-              <ul className="rows">
+              <ul className="divide-y rounded-xl border bg-card">
                 {myChores.slice(0, 5).map((c) => <ChoreRow key={c.id} chore={c} onDone={done} pending={pending === c.id} showAssignee={false} />)}
               </ul>
             )}
           </Section>
-          <Section title="Unpaid bills" actions={unpaid.length > 0 ? <Money cents={unpaidCents} className="text-sm text-muted-foreground" /> : <SectionLink to="/bills">All bills</SectionLink>}>
+
+          {topNotices.length > 0 && (
+            <Section title="Notice board" actions={<Button size="sm" variant="ghost" asChild><Link to="/notices">All notices <ArrowRight /></Link></Button>}>
+              <ul className="divide-y rounded-xl border bg-card">
+                {topNotices.map((n) => (
+                  <li key={n.id}>
+                    <Link to={`/notices/${n.id}`} className="flex items-start gap-3 px-3 py-2.5 hover:bg-muted/40">
+                      <span className={n.is_important && !n.read_by_me ? 'mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-full bg-warning/10 text-warning' : 'mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-full bg-muted text-muted-foreground'}>
+                        {n.pinned_at ? <Pin className="size-3.5" /> : <Megaphone className="size-3.5" />}
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="flex items-center gap-2 text-sm font-medium">
+                          <span className="truncate">{n.title}</span>
+                          {!n.read_by_me && <span className="size-2 shrink-0 rounded-full bg-primary" aria-label="Unread" />}
+                        </span>
+                        <span className="line-clamp-1 text-xs text-muted-foreground">{memberName(n.author_member_id)} · {formatRelative(n.created_at)} · {n.body}</span>
+                      </span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </Section>
+          )}
+
+          {currentRent && (
+            <Section title={`Rent · ${monthLabel(currentRent.period_month)}`}>
+              <Link to={`/rent/${currentRent.id}`}>
+                <Card className="gap-3 p-4 transition-colors hover:border-primary/40">
+                  <div className="flex items-center justify-between">
+                    <span className="text-sm text-muted-foreground">{memberName(currentRent.collector_member_id)} pays the landlord <Money value={currentRent.total_rent} /></span>
+                    <StatusBadge status={currentRent.status} label={RENT_STATUS_LABEL[currentRent.status]} />
+                  </div>
+                  <RentProgress p={currentRent} />
+                </Card>
+              </Link>
+            </Section>
+          )}
+
+          <ChartCard title="House spending" description="Last 6 months · repayments are never counted" series={series} data={chart} labelKey="label" format={(v) => formatMoney(v)} empty={!chart.some((c) => c.rent + c.bill + c.expense > 0)}>
+            <MoneyBarChart data={chart} labelKey="label" series={series} stacked />
+          </ChartCard>
+        </div>
+
+        <div className="space-y-6">
+          <Section title="Reminders">
+            {reminders.length === 0 ? (
+              <Card className="flex-row items-center gap-3 p-4 text-sm"><BellRing className="size-5 text-muted-foreground" /> You’re all caught up.</Card>
+            ) : (
+              <Card className="gap-0 p-1.5">
+                <ReminderList reminders={reminders} limit={5} />
+                {reminders.length > 5 && <p className="px-2 py-1.5 text-xs text-muted-foreground">+{reminders.length - 5} more in the bell</p>}
+              </Card>
+            )}
+          </Section>
+          <Section title="Coming up" actions={<Button size="sm" variant="ghost" asChild><Link to="/calendar">Calendar <ArrowRight /></Link></Button>}>
+            {events.isLoading ? (
+              <LoadingState rows={2} />
+            ) : comingUp.length === 0 ? (
+              <EmptyState icon={CalendarDays} title="No house events in the next 2 weeks" className="py-6" action={<Button size="sm" variant="outline" asChild disabled={!online}><Link to="/calendar?new=1">Add event</Link></Button>} />
+            ) : (
+              <ul className="divide-y rounded-xl border bg-card">
+                {comingUp.map((o) => {
+                  const meta = EVENT_CATEGORIES[o.source.category] ?? EVENT_CATEGORIES.other
+                  return (
+                    <li key={o.key}>
+                      <Link to={`/calendar/events/${o.source.id}`} className="flex items-center gap-3 px-3 py-2.5 text-sm hover:bg-muted/40">
+                        <span className="flex w-10 shrink-0 flex-col items-center rounded-md py-0.5" style={{ backgroundColor: `color-mix(in oklch, ${meta.color} 14%, transparent)` }}>
+                          <span className="text-[10px] font-semibold uppercase" style={{ color: meta.color }}>{format(o.start, 'MMM')}</span>
+                          <span className="text-sm font-semibold leading-tight">{format(o.start, 'd')}</span>
+                        </span>
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate font-medium">{o.source.title}</span>
+                          <span className="block truncate text-xs text-muted-foreground">{format(o.start, 'EEE')} · {eventTime(o.source, o.start, o.end)}</span>
+                        </span>
+                      </Link>
+                    </li>
+                  )
+                })}
+              </ul>
+            )}
+          </Section>
+          <Section title="Upcoming bills" actions={<Button size="sm" variant="ghost" asChild><Link to="/bills">All <ArrowRight /></Link></Button>}>
             {bills.isLoading ? (
               <LoadingState rows={3} />
             ) : upcoming.length === 0 ? (
-              <Nothing>Every bill is paid.</Nothing>
+              <EmptyState icon={Wallet} title="No unpaid bills" className="py-6" />
             ) : (
-              <ul className="rows">
+              <ul className="divide-y rounded-xl border bg-card">
                 {upcoming.map((b) => {
                   const d = b.due_date ? daysUntil(b.due_date)! : null
                   const soon = d !== null && d <= window
                   return (
                     <li key={b.id}>
-                      <Link to={`/bills/${b.id}`} className="flex items-center gap-4 rounded-lg px-3 py-2.5 text-sm hover:bg-muted">
-                        <span className="min-w-0 flex-1">
-                          <span className="block truncate font-medium">{b.title}</span>
-                          <span className={soon ? (d! < 0 ? 'text-xs text-destructive' : 'text-xs text-warning') : 'text-xs text-muted-foreground'}>
+                      <Link to={`/bills/${b.id}`} className="flex items-center gap-3 px-3 py-2.5 text-sm hover:bg-muted/40">
+                        <ColorDot color={b.category_color} />
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate font-medium">{b.title}</p>
+                          <p className={soon ? (d! < 0 ? 'text-xs text-destructive' : 'text-xs text-warning') : 'text-xs text-muted-foreground'}>
                             {d === null ? 'No due date' : d < 0 ? `Overdue by ${-d} day${d === -1 ? '' : 's'}` : d === 0 ? 'Due today' : `Due ${formatDate(b.due_date)}`}
-                          </span>
-                        </span>
+                          </p>
+                        </div>
                         <Money value={b.amount} className="font-medium" />
                       </Link>
                     </li>
@@ -263,28 +291,13 @@ export default function DashboardPage() {
               </ul>
             )}
           </Section>
+          <Section title="Recent activity" actions={<Button size="sm" variant="ghost" asChild><Link to="/activity">All <ArrowRight /></Link></Button>}>
+            <Card className="gap-0 p-2">
+              <ActivityList logs={activity.data} isLoading={activity.isLoading} compact />
+            </Card>
+          </Section>
         </div>
-
-        <Section
-          title={currentRent ? `Rent for ${monthLabel(currentRent.period_month)}` : 'Rent'}
-          actions={currentRent ? <StatusBadge status={currentRent.status} label={RENT_STATUS_LABEL[currentRent.status]} /> : <SectionLink to="/rent">Set up this month</SectionLink>}
-        >
-          {rent.isLoading ? (
-            <LoadingState rows={1} />
-          ) : currentRent ? (
-            <Link to={`/rent/${currentRent.id}`} className="-mx-3 block rounded-lg px-3 py-3 hover:bg-muted">
-              <p className="mb-3 text-sm text-muted-foreground">{memberName(currentRent.collector_member_id)} pays the landlord <Money value={currentRent.total_rent} className="font-medium text-foreground" /> by {formatDate(currentRent.due_date)}</p>
-              <RentProgress p={currentRent} />
-            </Link>
-          ) : (
-            <Nothing>No rent month is set up yet.</Nothing>
-          )}
-        </Section>
-
-        <ChartCard title="House spending" description="Last six months. Repayments between housemates are never counted." series={series} data={chart} labelKey="label" format={(v) => formatMoney(v)} empty={!chart.some((c) => c.rent + c.bill + c.expense > 0)}>
-          <MoneyBarChart data={chart} labelKey="label" series={series} stacked />
-        </ChartCard>
-      </SideLayout>
+      </div>
       <TransferDialog open={Boolean(repay)} onOpenChange={(o) => !o && setRepay(undefined)} preset={repay} />
     </>
   )

@@ -76,18 +76,18 @@ export function useCalendarItems(rangeStart: string, rangeEnd: string) {
     }
     for (const p of rent.data ?? []) {
       if (p.status === 'void' || !inRange(p.due_date)) continue
-      out.push({ key: `rent:${p.id}`, date: p.due_date, kind: 'rent', title: `Rent for ${monthLabel(p.period_month)}`, subtitle: `${memberName(p.collector_member_id)} pays the landlord`, sortTime: '00:00', to: `/rent/${p.id}`, color: KIND_META.rent.color, done: p.status === 'settled' })
+      out.push({ key: `rent:${p.id}`, date: p.due_date, kind: 'rent', title: `Rent · ${monthLabel(p.period_month)}`, subtitle: `${memberName(p.collector_member_id)} pays the landlord`, sortTime: '00:00', to: `/rent/${p.id}`, color: KIND_META.rent.color, done: p.status === 'settled' })
     }
     for (const c of chores.data ?? []) {
       const first = c.starts_on ?? c.due_date
       if (c.status === 'cancelled' || !first) continue
       const who = c.assigned_member_id ? memberName(c.assigned_member_id) : 'Anyone'
       // Whole-week turns show on every day they cover; later days sort last so they don't crowd out one-day items.
-      daysInRange(first, c.due_date ?? first, rangeStart, rangeEnd).forEach((day, i) => out.push({ key: `chore:${c.id}:${day}`, date: day, continues: i > 0, kind: 'chore', title: c.title, subtitle: c.starts_on ? `${who}, until ${format(new Date(`${c.due_date}T00:00:00`), 'EEE d MMM')}` : who, sortTime: i > 0 ? '24:00' : '00:02', to: `/chores/${c.id}`, color: KIND_META.chore.color, done: c.status === 'done' || c.status === 'skipped', memberId: c.assigned_member_id }))
+      daysInRange(first, c.due_date ?? first, rangeStart, rangeEnd).forEach((day, i) => out.push({ key: `chore:${c.id}:${day}`, date: day, continues: i > 0, kind: 'chore', title: c.title, subtitle: c.starts_on ? `${who} · until ${format(new Date(`${c.due_date}T00:00:00`), 'EEE d MMM')}` : who, sortTime: i > 0 ? '24:00' : '00:02', to: `/chores/${c.id}`, color: KIND_META.chore.color, done: c.status === 'done' || c.status === 'skipped', memberId: c.assigned_member_id }))
     }
     for (const r of rotations.data ?? []) {
       for (const t of projectTurns(r, rangeEnd)) {
-        daysInRange(t.due, t.end, rangeStart, rangeEnd).forEach((day, i) => out.push({ key: `turn:${r.id}:${t.seq}:${day}`, date: day, continues: i > 0, kind: 'turn', title: r.title, subtitle: r.turn_length === 'period' ? `${memberName(t.memberId)}’s ${r.frequency === 'monthly' ? 'month' : 'week'} (planned), until ${format(new Date(`${t.end}T00:00:00`), 'EEE d MMM')}` : `${memberName(t.memberId)}’s turn (planned)`, sortTime: i > 0 ? '24:01' : '00:03', to: '/chores?tab=rotations', color: KIND_META.turn.color, memberId: t.memberId }))
+        daysInRange(t.due, t.end, rangeStart, rangeEnd).forEach((day, i) => out.push({ key: `turn:${r.id}:${t.seq}:${day}`, date: day, continues: i > 0, kind: 'turn', title: r.title, subtitle: r.turn_length === 'period' ? `${memberName(t.memberId)}’s ${r.frequency === 'monthly' ? 'month' : 'week'} (planned) · until ${format(new Date(`${t.end}T00:00:00`), 'EEE d MMM')}` : `${memberName(t.memberId)}’s turn (planned)`, sortTime: i > 0 ? '24:01' : '00:03', to: '/chores?tab=rotations', color: KIND_META.turn.color, memberId: t.memberId }))
       }
     }
     for (const i of issues.data ?? []) {
@@ -95,7 +95,7 @@ export function useCalendarItems(rangeStart: string, rangeEnd: string) {
       const at = new Date(i.scheduled_for)
       const d = toISODate(at)
       if (!inRange(d)) continue
-      out.push({ key: `repair:${i.id}`, date: d, kind: 'repair', title: i.title, subtitle: [i.contractor_name, isIssueOpen(i) ? 'Repair visit' : ISSUE_STATUS_LABEL[i.status]].filter(Boolean).join(', '), time: format(at, 'h:mm a'), sortTime: format(at, 'HH:mm'), to: `/maintenance/${i.id}`, color: KIND_META.repair.color, done: i.status === 'resolved', memberId: i.assigned_member_id })
+      out.push({ key: `repair:${i.id}`, date: d, kind: 'repair', title: i.title, subtitle: [i.contractor_name, isIssueOpen(i) ? 'Repair visit' : ISSUE_STATUS_LABEL[i.status]].filter(Boolean).join(' · '), time: format(at, 'h:mm a'), sortTime: format(at, 'HH:mm'), to: `/maintenance/${i.id}`, color: KIND_META.repair.color, done: i.status === 'resolved', memberId: i.assigned_member_id })
     }
     const from = parseDate(rangeStart)!
     const to = new Date(`${rangeEnd}T23:59:59`)

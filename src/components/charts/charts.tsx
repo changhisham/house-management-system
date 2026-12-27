@@ -9,10 +9,11 @@ import { useState, type ReactNode } from 'react'
 import { Bar, BarChart, CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { Table2, BarChart3 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { Card } from '@/components/ui/card'
 import { EmptyState } from '@/components/common/states'
 import { formatMoney } from '@/lib/money'
 
-export const SERIES_COLORS = ['#2e8b67', '#5f7fd1', '#cf8f24', '#b2608f'] as const
+export const SERIES_COLORS = ['#0d9488', '#6366f1', '#d97706', '#db2777'] as const
 
 export interface Series {
   key: string
@@ -90,10 +91,10 @@ export function ChartCard({
 }) {
   const [asTable, setAsTable] = useState(false)
   return (
-    <section className="min-w-0 space-y-3">
-      <div className="flex items-start justify-between gap-2 border-b pb-2">
+    <Card className="gap-3 p-4 sm:p-5">
+      <div className="flex items-start justify-between gap-2">
         <div>
-          <h2 className="text-[0.9375rem] font-semibold">{title}</h2>
+          <h3 className="text-sm font-semibold">{title}</h3>
           {description && <p className="text-xs text-muted-foreground">{description}</p>}
         </div>
         <div className="flex items-center gap-1">
@@ -105,7 +106,7 @@ export function ChartCard({
       </div>
       <Legend series={series} />
       {empty ? (
-        <EmptyState title="No data for this period" className="border-none" />
+        <EmptyState title="No data for this period" className="h-56 border-none" />
       ) : asTable ? (
         <div className="max-h-64 overflow-auto rounded-lg border">
           <table className="w-full text-xs">
@@ -136,7 +137,7 @@ export function ChartCard({
       ) : (
         <div className="h-56 sm:h-64">{children}</div>
       )}
-    </section>
+    </Card>
   )
 }
 
@@ -166,8 +167,8 @@ export function MoneyBarChart({
             name={s.label}
             fill={s.color}
             stackId={stacked ? 'a' : undefined}
-            radius={stacked ? (i === series.length - 1 ? [3, 3, 0, 0] : [0, 0, 0, 0]) : [3, 3, 0, 0]}
-            stroke="var(--background)"
+            radius={stacked ? (i === series.length - 1 ? [4, 4, 0, 0] : [0, 0, 0, 0]) : [4, 4, 0, 0]}
+            stroke="var(--card)"
             strokeWidth={stacked ? 2 : 0}
             maxBarSize={28}
           />
@@ -186,7 +187,7 @@ export function PercentLineChart({ data, labelKey, series }: { data: Array<Recor
         <YAxis tick={axisTick} tickLine={false} axisLine={false} domain={[0, 100]} tickFormatter={(v) => `${v}%`} width={40} />
         <Tooltip cursor={{ stroke: 'var(--muted-foreground)', strokeDasharray: '3 3' }} content={<TooltipBox format={(v) => `${v}%`} />} />
         {series.map((s) => (
-          <Line key={s.key} type="monotone" dataKey={s.key} name={s.label} stroke={s.color} strokeWidth={2} dot={{ r: 4, strokeWidth: 2, stroke: 'var(--background)' }} activeDot={{ r: 5 }} />
+          <Line key={s.key} type="monotone" dataKey={s.key} name={s.label} stroke={s.color} strokeWidth={2} dot={{ r: 4, strokeWidth: 2, stroke: 'var(--card)' }} activeDot={{ r: 5 }} />
         ))}
       </LineChart>
     </ResponsiveContainer>
@@ -206,7 +207,7 @@ export function BreakdownList({ items }: { items: Array<{ label: string; value: 
             <span className="flex min-w-0 items-center gap-1.5">
               <span className="size-2 shrink-0 rounded-sm" style={{ background: i.color }} />
               <span className="truncate">{i.label}</span>
-              {i.meta && <span className="text-muted-foreground">{i.meta}</span>}
+              {i.meta && <span className="text-muted-foreground">· {i.meta}</span>}
             </span>
             <span className="tabular shrink-0 font-medium">
               {formatMoney(i.value)} <span className="font-normal text-muted-foreground">({total ? Math.round((i.value / total) * 100) : 0}%)</span>
