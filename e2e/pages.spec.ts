@@ -110,3 +110,17 @@ for (const size of SIZES) {
     })
   })
 }
+
+test('the month’s dues can be copied as a group message', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+  await signIn(page, users.aiman)
+  await page.getByRole('button', { name: 'Copy reminder' }).click()
+  await expect(page.getByText('Reminder copied.')).toBeVisible()
+  const text = await page.evaluate(() => navigator.clipboard.readText())
+  const month = new Date().toLocaleDateString('en-MY', { month: 'long', year: 'numeric', timeZone: 'Asia/Kuala_Lumpur' })
+  expect(text).toContain(`*Rent & bills: ${month}*`)
+  // The demo internet bill covers this month and is due before it ends, so it's paid in advance.
+  expect(text.split('💸')[0]).toContain('(Unifi 300Mbps)')
+  // This month's rent is already in the totals, so it must not be asked for again as a debt.
+  expect(text).not.toContain(`(Rent ${month})`)
+})
