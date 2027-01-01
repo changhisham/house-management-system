@@ -121,6 +121,10 @@ test('the month’s dues can be copied as a group message', async ({ page, conte
   expect(text).toContain(`*Rent & bills: ${month}*`)
   // The demo internet bill covers this month and is due before it ends, so it's paid in advance.
   expect(text.split('💸')[0]).toContain('(Unifi 300Mbps)')
+  // Shared expenses go by the shop, or by their own name when no shop is saved.
+  expect(text).toContain('(Harvey Norman)')
+  expect(text).not.toContain('New rice cooker')
+  expect(text).toContain('(Water dispenser refill x4)')
   // This month's rent is already in the totals, so it must not be asked for again as a debt.
   expect(text).not.toContain(`(Rent ${month})`)
 })
