@@ -85,10 +85,10 @@ begin
   -- Bills.
   perform set_config('request.jwt.claim.sub', ua::text, true);
   perform public.create_bill(h, cat_tnb, 'TNB ' || to_char(last_month, 'FMMonth'), 186.40, 'equal', array[ma, mb, mc], null,
-    'Tenaga Nasional', last_month + 27, last_month, (this_month - 1), null, ma, last_month + 25, 'autodebit', null, null);
+    'Tenaga Nasional', this_month + 20, last_month, (this_month - 1), null, ma, last_month + 25, 'autodebit', null, null);
   perform set_config('request.jwt.claim.sub', ub::text, true);
   perform public.create_bill(h, cat_water, 'Air Selangor ' || to_char(last_month, 'FMMonth'), 42.60, 'equal', array[ma, mb, mc], null,
-    'Air Selangor', last_month + 20, last_month, (this_month - 1), null, mb, last_month + 18, 'duitnow', null, null);
+    'Air Selangor', this_month + 14, last_month, (this_month - 1), null, mb, last_month + 18, 'duitnow', null, null);
   -- Internet split by usage: Chloe works from home.
   perform set_config('request.jwt.claim.sub', uc::text, true);
   perform public.create_bill(h, cat_net, 'Unifi 300Mbps', 139.00, 'percentage', array[ma, mb, mc], array[3000, 3000, 4000],

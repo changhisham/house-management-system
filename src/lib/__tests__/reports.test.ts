@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { billMonth, monthShares, monthsBetween, summarizeChores, summarizeCosts, summarizeMembers, summarizeTransfers } from '../reports'
+import { payMonth, monthShares, monthsBetween, summarizeChores, summarizeCosts, summarizeMembers, summarizeTransfers } from '../reports'
 import type { Chore, CostLine, MemberCost, Transfer } from '../types'
 
 const range = { start: '2027-01-01', end: '2027-03-31' }
@@ -46,11 +46,16 @@ describe('summarizeMembers', () => {
   })
 })
 
-describe('billMonth', () => {
-  it('uses the end of the billing period, then the due date, then the day it was added', () => {
-    expect(billMonth({ billing_end: '2026-12-31', due_date: '2027-01-20', created_at: '2027-01-02T04:00:00Z' })).toBe('2026-12-01')
-    expect(billMonth({ billing_end: null, due_date: '2027-01-20', created_at: '2026-12-28T04:00:00Z' })).toBe('2027-01-01')
-    expect(billMonth({ billing_end: null, due_date: null, created_at: '2026-12-15T04:00:00Z' })).toBe('2026-12-01')
+describe('payMonth', () => {
+  it('is the month after the billing period ends, or after the due date or the day it was added', () => {
+    expect(payMonth({ billing_end: '2026-12-21', due_date: '2027-01-22', created_at: '2027-01-02T04:00:00Z' })).toBe('2027-01-01')
+    expect(payMonth({ billing_end: null, due_date: '2026-12-01', created_at: '2026-11-28T04:00:00Z' })).toBe('2027-01-01')
+    expect(payMonth({ billing_end: null, due_date: null, created_at: '2026-12-15T04:00:00Z' })).toBe('2027-01-01')
+  })
+
+  it('is the month it’s due when it’s paid in advance', () => {
+    expect(payMonth({ billing_end: '2027-01-31', due_date: '2027-01-31', created_at: '2026-12-31T04:00:00Z' })).toBe('2027-01-01')
+    expect(payMonth({ billing_end: '2027-03-31', due_date: '2027-01-05', created_at: '2026-12-31T04:00:00Z' })).toBe('2027-01-01')
   })
 })
 

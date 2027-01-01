@@ -3,7 +3,7 @@
  * v_cost_lines / v_member_costs (costs only) and v_transfers (repayments,
  * reported separately and never added to spending).
  */
-import { parseDate, startOfMonthISO } from './dates'
+import { monthsAgoISO, parseDate, startOfMonthISO } from './dates'
 import { toCents, type Cents } from './money'
 import type { Bill, Chore, CostLine, MemberCost, Transfer } from './types'
 
@@ -90,9 +90,13 @@ export function summarizeMembers(all: MemberCost[], memberIds: string[], r: Rang
   return [...map.values()].map((m) => ({ ...m, diffCents: m.paidCents - m.shareCents }))
 }
 
-/** First day of the month a bill is for: when its billing period ends, else when it's due, else when it was added. */
-export function billMonth(b: Pick<Bill, 'billing_end' | 'due_date' | 'created_at'>): string {
-  return startOfMonthISO(parseDate(b.billing_end ?? b.due_date ?? b.created_at)!)
+/**
+ * First day of the month housemates pay a bill. Due before its billing period is over (parking): paid in advance,
+ * in the month it's due. Otherwise (electricity): the month after its period ends, or after it's due or was added.
+ */
+export function payMonth(b: Pick<Bill, 'billing_end' | 'due_date' | 'created_at'>): string {
+  if (b.billing_end && b.due_date && b.due_date <= b.billing_end) return startOfMonthISO(parseDate(b.due_date)!)
+  return monthsAgoISO(-1, parseDate(b.billing_end ?? b.due_date ?? b.created_at)!)
 }
 
 export interface MonthShare {
