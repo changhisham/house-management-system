@@ -119,8 +119,16 @@ test('the month’s dues can be copied as a group message', async ({ page, conte
   const text = await page.evaluate(() => navigator.clipboard.readText())
   const month = new Date().toLocaleDateString('en-MY', { month: 'long', year: 'numeric', timeZone: 'Asia/Kuala_Lumpur' })
   expect(text).toContain(`*Rent & bills: ${month}*`)
-  // The demo internet bill covers this month and is due before it ends, so it's paid in advance.
-  expect(text.split('💸')[0]).toContain('(Unifi 300Mbps)')
+  // The demo internet bill is paid in advance, so it's on the dashboard, but wifi isn't paid to the sender.
+  await expect(page.getByText('(Unifi 300Mbps)').first()).toBeVisible()
+  expect(text).not.toContain('Unifi')
+  // Each total still matches its own breakdown.
+  const cents = (s: string) => Math.round(Number(s.replace(/,/g, '')) * 100)
+  const people = [...text.split('💸')[0].matchAll(/^\*.+: RM\s([\d,.]+)\*\r?\n(.+)$/gm)]
+  expect(people.length).toBeGreaterThan(0)
+  for (const [, total, items] of people) {
+    expect([...items.matchAll(/RM\s([\d,.]+)/g)].reduce((a, m) => a + cents(m[1]), 0)).toBe(cents(total))
+  }
   // Shared expenses go by the shop, or by their own name when no shop is saved.
   expect(text).toContain('(Harvey Norman)')
   expect(text).not.toContain('New rice cooker')
