@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button'
 import { ErrorState, LoadingState } from '@/components/common/states'
 import { MemberAvatar, Money } from '@/components/common/display'
 import { Section } from '@/components/common/PageHeader'
-import { useAwaitingRuns, useBills, useFinanceKey, useObligations, useRecurringBills, useRentPeriods } from '@/features/finance/api'
+import { useAwaitingRuns, useBills, useExpenses, useFinanceKey, useObligations, useRecurringBills, useRentPeriods } from '@/features/finance/api'
 import { monthLabel } from '@/features/rent/RentPage'
 import { useRows } from '@/hooks/useData'
 import { useHousehold } from '@/hooks/useHousehold'
@@ -26,6 +26,7 @@ export function MonthDue() {
   const awaiting = useAwaitingRuns()
   const templates = useRecurringBills()
   const open = useObligations({ openOnly: true })
+  const expenses = useExpenses()
   const month = startOfMonthISO()
   const billsMonth = monthsAgoISO(1)
 
@@ -34,8 +35,8 @@ export function MonthDue() {
   const ids = [...(rentPeriod ? [rentPeriod.id] : []), ...monthBills.map((b) => b.id)]
   const costs = useRows<MemberCost>([...key, 'month-due', ids], () => supabase.from('v_member_costs').select('*').eq('household_id', householdId).in('source_id', ids), ids.length > 0)
 
-  const failed = [rent, bills, awaiting, templates, costs, open].find((q) => q.error)
-  const loading = rent.isLoading || bills.isLoading || awaiting.isLoading || templates.isLoading || costs.isLoading || open.isLoading
+  const failed = [rent, bills, awaiting, templates, costs, open, expenses].find((q) => q.error)
+  const loading = rent.isLoading || bills.isLoading || awaiting.isLoading || templates.isLoading || costs.isLoading || open.isLoading || expenses.isLoading
   const missing = (awaiting.data ?? []).filter((r) => r.period_month === billsMonth).map((r) => templates.data?.find((t) => t.id === r.recurring_bill_id)?.title ?? 'Repeating bill')
   // Repeating bills are named "TNB December 2026"; the description already says the month.
   const billName = (title: string) => title.replace(` ${monthLabel(billsMonth)}`, '')
@@ -48,6 +49,7 @@ export function MonthDue() {
   const copyReminder = async () => {
     // Rent and paid bills become debts too; the ones in this month's totals must not be asked for twice.
     const owedToMe = (open.data ?? []).filter((o) => o.creditor_member_id === me?.id && !ids.includes(o.source_id))
+    const shop = (id: string) => expenses.data?.find((e) => e.id === id)?.merchant
     const text = duesMessage({
       title: `Rent & bills: ${monthLabel(month)}`,
       subtitle: `${formatDate(month, 'MMMM')} rent + ${formatDate(billsMonth, 'MMMM')} bills`,
@@ -63,7 +65,7 @@ export function MonthDue() {
         to: memberName(me?.id),
         people: [...new Set(owedToMe.map((o) => o.debtor_member_id))].map((id) => ({
           name: memberName(id),
-          items: owedToMe.filter((o) => o.debtor_member_id === id).map((o) => ({ label: o.description, cents: toCents(o.outstanding) })),
+          items: owedToMe.filter((o) => o.debtor_member_id === id).map((o) => ({ label: shop(o.source_id) || o.description, cents: toCents(o.outstanding) })),
         })),
       },
       notes,
