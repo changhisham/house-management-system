@@ -49,11 +49,14 @@ export function MonthDue() {
   const copyReminder = async () => {
     // Rent and paid bills become debts too; the ones in this month's totals must not be asked for twice.
     const owedToMe = (open.data ?? []).filter((o) => o.creditor_member_id === me?.id && !ids.includes(o.source_id))
+    // shortcut: wifi is assumed to be paid to another housemate unless the sender paid it, add a "pay to" field on bills if more bills work this way
+    const notMine = monthBills.filter((b) => b.category_icon === 'wifi' && b.paid_by_member_id !== me?.id).map((b) => b.id)
+    const dues = monthShares((costs.data ?? []).filter((c) => !notMine.includes(c.source_id)), members.map((m) => m.id))
     const shop = (id: string) => expenses.data?.find((e) => e.id === id)?.merchant
     const text = duesMessage({
       title: `Rent & bills: ${monthLabel(month)}`,
       subtitle: `${formatDate(month, 'MMMM')} rent + ${formatDate(billsMonth, 'MMMM')} bills`,
-      people: shares.map((s) => ({
+      people: dues.map((s) => ({
         name: memberName(s.memberId),
         totalCents: s.totalCents,
         items: [
